@@ -7,14 +7,15 @@ from torchrl.data import TensorDictReplayBuffer, LazyMemmapStorage
 
 
 class Agent:
-    def __init__(self, input_dims, num_actions, decay):
+    def __init__(self, input_dims, num_actions):
         self.num_actions = num_actions
         self.learn_step_counter = 0
 
         self.lr = 25e-5
         self.gamma = 0.99
         self.epsilon = 1.0
-        self.decay = decay
+        self.eps_start = 1.0
+        self.eps_min = 0.01
         self.batch_size = 16
         self.sync_network_rate = 6_000
         self.device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
@@ -60,8 +61,8 @@ class Agent:
         torch.save(self.online_network.state_dict(), path)
 
     def load_model(self, path):
-        self.online_network.load_state_dict(torch.load(path))
-        self.target_network.load_state_dict(torch.load(path))
+        self.online_network.load_state_dict(torch.load(path, map_location=self.device))
+        self.target_network.load_state_dict(torch.load(path, map_location=self.device))
 
 
     def optimize_model(self):

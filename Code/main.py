@@ -13,15 +13,16 @@ import warnings
 warnings.filterwarnings("ignore", category=UserWarning)
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
-n_episodes = 80_000
-eps_min = 0.05
-decay = np.exp(np.log(eps_min) / n_episodes)
+n_episodes = 300_000
+
+start_time = time.time()
+total_training_seconds = int(11.5 * 60**2) # Training time in secs
 
 env = gym_super_mario_bros.make('SuperMarioBros-1-1-v0')
 env = JoypadSpace(env, COMPLEX_MOVEMENT)
 env = apply_wrappers(env)
 
-agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_space.n, decay=decay)
+agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_space.n)
 
 print(agent.device)
 print(agent.online_network.device)
@@ -30,7 +31,9 @@ rewards = deque([0.], maxlen=400)
 
 for eps in range(n_episodes+1):
     # Lower the epsilon of the agent over each episode
-    agent.decay_epsilon()
+    elapsed = time.time() - start_time
+    progress = min(elapsed / total_training_seconds, 1.0)
+    agent.epsilon = agent.eps_min + (agent.eps_start - agent.eps_min) * np.exp(-3 * progress)
 
     done = False
     state = env.reset()
@@ -55,12 +58,13 @@ for eps in range(n_episodes+1):
 
 
     if eps % 400 == 0:
+        print(eps)
         agent.save_model(f'./Networks/model_eps_{eps}.pth')
 
         if not os.path.exists(f"./Networks/info.txt"):
             open(f"./Networks/info.txt", "w").close()
         with open(f"./Networks/info.txt", "a") as f:
-            f.write(f'eps: {eps}, avg reward: {np.mean(rewards):.3f}, Epsilon: {agent.epsilon:.2f}\n')
+            f.write(f'eps: {eps}, avg reward: {np.mean(rewards):.3f}, Epsilon: {agent.epsilon:.2f}, elapsed {elapsed/3600:.2f}h\n')
 
 for i in range(3000):
     # Train on the last set of transitions
