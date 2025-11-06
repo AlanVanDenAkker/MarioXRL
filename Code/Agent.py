@@ -1,0 +1,93 @@
+import torch
+import numpy as np
+from DQN import AgentNN
+
+from tensordict import TensorDict, nn
+from torchrl.data import TensorDictReplayBuffer, LazyMemmapStorage
+
+
+class Agent:
+    def __init__(self, input_dims, num_actions):
+        self.num_actions = num_actions
+        self.learn_step_counter = 0
+
+        self.lr = 25e-5
+        self.gamma = 0.99
+        self.epsilon = 1.0
+        self.epsilon_decay = 0.99999975
+        self.epsilon_min = 0.01
+        self.batch_size = 32
+        self.sync_network_rate = 10_000
+        self.device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+
+        self.online_network = AgentNN(input_dims, num_actions)
+        self.target_network = AgentNN(input_dims, num_actions, freeze=True)
+
+        self.optimizer = torch.optim.Adam(self.online_network.parameters(), lr=self.lr)
+        self.loss_fn = torch.nn.MSELoss()
+
+        replay_buffer_capacity = 100_000
+        storage = LazyMemmapStorage(replay_buffer_capacity)
+        self.replay_buffer = TensorDictReplayBuffer(storage=storage)
+
+
+    def choose_action(self, observation):
+        if np.random.random() < self.epsilon:
+            return np.random.randint(0, self.num_actions)
+        else:
+            observation = torch.tensor(np.array(observation), dtype=torch.float32).unsqueeze(0)\
+                .to(self.online_network.device)
+            return torch.argmax(self.online_network(observation)).item()
+
+    def decay_epsilon(self):
+        self.epsilon = max(self.epsilon_min, self.epsilon_decay * self.epsilon)
+
+    def store_in_memory(self, state, action, reward, next_state, done):
+        self.replay_buffer.add(TensorDict({
+            "state": torch.tensor(np.array(state), dtype=torch.float32),
+            "action": torch.tensor(action),
+            "reward": torch.tensor(reward),
+            "next_state": torch.tensor(np.array(next_state), dtype=torch.float32),
+            "done": torch.tensor(done)
+        }, batch_size=[]))
+
+    def sync_networks(self):
+        if self.learn_step_counter % self.sync_network_rate == 0 and self.learn_step_counter > 0:
+            self.target_network.load_state_dict(self.online_network.state_dict())
+
+    def save_model(self, path):
+        torch.save(self.online_network.state_dict(), path)
+
+    def load_model(self, path):
+        self.online_network.load_state_dict(torch.load(path))
+        self.target_network.load_state_dict(torch.load(path))
+
+
+    def optimize_model(self):
+        if len(self.replay_buffer) < self.batch_size:
+            return
+
+        self.sync_networks()
+
+        self.optimizer.zero_grad()
+
+        samples = self.replay_buffer.sample(self.batch_size).to(self.online_network.device)
+
+        keys = ('state', 'action', 'reward', 'next_state', 'done')
+
+        states, actions, rewards, next_states, dones = [samples[key] for key in keys]
+
+        q_values = self.online_network(states)
+        q_values = q_values.gather(1, actions.unsqueeze(1))
+
+
+        next_q = self.target_network(next_states).max(dim=1)[0]
+
+        target_q = rewards + self.gamma * next_q * (1 - dones.float())
+
+        loss = self.loss_fn(q_values, target_q)
+        loss.backward()
+        self.optimizer.step()
+
+        self.learn_step_counter += 1
+        self.decay_epsilon()
