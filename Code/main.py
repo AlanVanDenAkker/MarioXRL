@@ -13,7 +13,7 @@ import warnings
 warnings.filterwarnings("ignore", category=UserWarning)
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
-n_episodes = 10
+n_episodes = 80_000
 eps_min = 0.05
 decay = np.exp(np.log(eps_min) / n_episodes)
 
@@ -26,7 +26,7 @@ agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_spa
 print(agent.device)
 print(agent.online_network.device)
 
-rewards = deque([0.], maxlen=100)
+rewards = deque([0.], maxlen=400)
 
 for eps in range(n_episodes+1):
     # Lower the epsilon of the agent over each episode
@@ -42,7 +42,7 @@ for eps in range(n_episodes+1):
 
         agent.store_in_memory(state, action, reward, next_state, done)
 
-        if eps > 0:
+        if eps > 100:
             # Let's first fill up the rm a bit
             agent.optimize_model()
             agent.optimize_model()
@@ -54,7 +54,7 @@ for eps in range(n_episodes+1):
     rewards.append(eps_reward)
 
 
-    if eps % 1 == 0:
+    if eps % 400 == 0:
         agent.save_model(f'./Networks/model_eps_{eps}.pth')
 
         if not os.path.exists(f"./Networks/info.txt"):
@@ -62,7 +62,10 @@ for eps in range(n_episodes+1):
         with open(f"./Networks/info.txt", "a") as f:
             f.write(f'eps: {eps}, avg reward: {np.mean(rewards):.3f}, Epsilon: {agent.epsilon:.2f}\n')
 
+for i in range(3000):
+    # Train on the last set of transitions
+    agent.optimize_model()
 
-
+agent.save_model(f'./Networks/model_eps_last.pth')
 env.close()
 
