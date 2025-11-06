@@ -7,26 +7,27 @@ from torchrl.data import TensorDictReplayBuffer, LazyMemmapStorage
 
 
 class Agent:
-    def __init__(self, input_dims, num_actions):
+    def __init__(self, input_dims, num_actions, decay):
         self.num_actions = num_actions
         self.learn_step_counter = 0
 
         self.lr = 25e-5
         self.gamma = 0.99
         self.epsilon = 1.0
-        self.epsilon_decay = 0.99999975
-        self.epsilon_min = 0.01
-        self.batch_size = 32
-        self.sync_network_rate = 10_000
-        self.device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+        self.decay = decay
+        self.batch_size = 16
+        self.sync_network_rate = 6_000
+        self.device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
+
 
         self.online_network = AgentNN(input_dims, num_actions)
         self.target_network = AgentNN(input_dims, num_actions, freeze=True)
+        self.target_network.load_state_dict(self.online_network.state_dict())
 
         self.optimizer = torch.optim.Adam(self.online_network.parameters(), lr=self.lr)
         self.loss_fn = torch.nn.MSELoss()
 
-        replay_buffer_capacity = 100_000
+        replay_buffer_capacity = 120_000
         storage = LazyMemmapStorage(replay_buffer_capacity)
         self.replay_buffer = TensorDictReplayBuffer(storage=storage)
 
@@ -40,7 +41,7 @@ class Agent:
             return torch.argmax(self.online_network(observation)).item()
 
     def decay_epsilon(self):
-        self.epsilon = max(self.epsilon_min, self.epsilon_decay * self.epsilon)
+        self.epsilon = max(self.epsilon * self.decay, 0.05)
 
     def store_in_memory(self, state, action, reward, next_state, done):
         self.replay_buffer.add(TensorDict({
@@ -78,7 +79,7 @@ class Agent:
         states, actions, rewards, next_states, dones = [samples[key] for key in keys]
 
         q_values = self.online_network(states)
-        q_values = q_values.gather(1, actions.unsqueeze(1))
+        q_values = q_values.gather(1, actions.unsqueeze(1)).squeeze(1)
 
 
         next_q = self.target_network(next_states).max(dim=1)[0]
@@ -90,4 +91,3 @@ class Agent:
         self.optimizer.step()
 
         self.learn_step_counter += 1
-        self.decay_epsilon()

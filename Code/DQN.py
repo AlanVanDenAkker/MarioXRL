@@ -27,7 +27,8 @@ class AgentNN(nn.Module):
         if freeze:
             self._freeze()
 
-        self.device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+        self.device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
+        self.to(self.device)
 
 
     def _get_conv_out(self, shape):
@@ -40,8 +41,5 @@ class AgentNN(nn.Module):
 
 
     def forward(self, state):
+        state /= 255.0
         return self.network(state)
-
-
-
-
