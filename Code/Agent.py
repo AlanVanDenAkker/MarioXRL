@@ -13,9 +13,9 @@ class Agent:
 
         self.lr = 25e-5
         self.gamma = 0.99
-        self.epsilon = 1.0
+        self.epsilon = 0.8
         self.eps_start = 1.0
-        self.eps_min = 0.01
+        self.eps_min = 0.05
         self.batch_size = 16
         self.sync_network_rate = 6_000
         self.device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
