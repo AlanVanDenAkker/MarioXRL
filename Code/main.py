@@ -26,9 +26,9 @@ agent.load_model('./Networks/model_eps_8400.pth')
 print(agent.device)
 print(agent.online_network.device)
 
-rewards = deque([0.], maxlen=400)
+rewards = deque([0.], maxlen=100)
 
-eps = 8400
+eps = 8399
 elapsed = 0
 
 while elapsed < total_training_seconds:
@@ -60,8 +60,7 @@ while elapsed < total_training_seconds:
     rewards.append(eps_reward)
 
 
-    if eps % 400 == 0:
-        print(eps)
+    if eps % 100 == 0:
         agent.save_model(f'./Networks/model_eps_{eps}.pth')
 
         if not os.path.exists(f"./Networks/info.txt"):
