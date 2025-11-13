@@ -4,6 +4,9 @@ from DQN import AgentNN
 
 from tensordict import TensorDict, nn
 from torchrl.data import TensorDictReplayBuffer, LazyMemmapStorage
+from torch.nn.utils import clip_grad_norm_
+from gym_super_mario_bros.actions import COMPLEX_MOVEMENT, RIGHT_ONLY
+
 
 
 class Agent:
@@ -11,13 +14,14 @@ class Agent:
         self.num_actions = num_actions
         self.learn_step_counter = 0
 
-        self.lr = 25e-5
+        self.lr0 = 0.0025
+        self.H = 200_000
         self.gamma = 0.99
         self.epsilon = 1
-        self.eps_start = 0.8
-        self.eps_min = 0.05
-        self.batch_size = 16
-        self.sync_network_rate = 6_000
+        self.eps_start = 1
+        self.eps_min = 0.0
+        self.batch_size = 32
+        self.sync_network_rate = 10_000
         self.device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
 
 
@@ -25,10 +29,11 @@ class Agent:
         self.target_network = AgentNN(input_dims, num_actions, freeze=True)
         self.target_network.load_state_dict(self.online_network.state_dict())
 
-        self.optimizer = torch.optim.Adam(self.online_network.parameters(), lr=self.lr)
-        self.loss_fn = torch.nn.MSELoss()
+        self.optimizer = torch.optim.Adam(self.online_network.parameters(), lr=self.lr0)
+        self.scheduler = torch.optim.lr_scheduler.LambdaLR(self.optimizer, lr_lambda=lambda t: max(0.00025 / self.lr0, 0.5 ** (t / self.H)))
+        self.loss_fn = torch.nn.SmoothL1Loss()
 
-        replay_buffer_capacity = 120_000
+        replay_buffer_capacity = 500_000 # ca. 8 hour
         storage = LazyMemmapStorage(replay_buffer_capacity)
         self.replay_buffer = TensorDictReplayBuffer(storage=storage)
 
@@ -40,6 +45,15 @@ class Agent:
             observation = torch.tensor(np.array(observation), dtype=torch.float32).unsqueeze(0)\
                 .to(self.online_network.device)
             return torch.argmax(self.online_network(observation)).item()
+
+    def get_state_importance(self, observation):
+        observation = torch.tensor(np.array(observation), dtype=torch.float32).unsqueeze(0) \
+            .to(self.online_network.device)
+        q_values = self.online_network(observation)
+        best_action = torch.max(q_values).item()
+        worst_action = torch.min(q_values).item()
+        importance = best_action - worst_action
+        return best_action, worst_action, importance
 
     def decay_epsilon(self):
         self.epsilon = max(self.epsilon * self.decay, 0.05)
@@ -89,6 +103,8 @@ class Agent:
 
         loss = self.loss_fn(q_values, target_q)
         loss.backward()
-        self.optimizer.step()
+        clip_grad_norm_(self.online_network.parameters(), max_norm=1.0)
 
+        self.optimizer.step()
+        self.scheduler.step()
         self.learn_step_counter += 1
