@@ -1,4 +1,15 @@
 #!/bin/bash
-date "+[%Y-%m-%d %H:%M:%S] Starting training..." | tee -a train_main.log
-nohup nice -n 5 python ./Code/main.py >> train_main.log 2>&1 &
-date "+[%Y-%m-%d %H:%M:%S] Training launched." | tee -a train_main.log
+
+LOGFILE="train_main.log"
+
+# Timestamp: start
+date "+[%Y-%m-%d %H:%M:%S] Starting training..." | tee -a "$LOGFILE"
+
+# Start Python unbuffered + nice + nohup
+nohup nice -n 0 python -u ./Code/main.py >> "$LOGFILE" 2>&1 &
+
+# Timestamp: launched
+date "+[%Y-%m-%d %H:%M:%S] Training launched." | tee -a "$LOGFILE"
+
+# Optional: toon PID
+echo "PID: $!" | tee -a "$LOGFILE"
