@@ -59,11 +59,14 @@ class Agent:
         self.epsilon = max(self.epsilon * self.decay, 0.05)
 
     def store_in_memory(self, state, action, reward, next_state, done):
+        state_tensor = torch.tensor(np.array(state), dtype=torch.uint8)
+        next_state_tensor = torch.tensor(np.array(next_state), dtype=torch.uint8)
+
         self.replay_buffer.add(TensorDict({
-            "state": torch.tensor(np.array(state), dtype=torch.float32),
+            "state": state_tensor,
             "action": torch.tensor(action),
-            "reward": torch.tensor(reward),
-            "next_state": torch.tensor(np.array(next_state), dtype=torch.float32),
+            "reward": torch.tensor(reward, dtype=torch.float32),
+            "next_state": next_state_tensor,
             "done": torch.tensor(done)
         }, batch_size=[]))
 
@@ -92,6 +95,9 @@ class Agent:
         keys = ('state', 'action', 'reward', 'next_state', 'done')
 
         states, actions, rewards, next_states, dones = [samples[key] for key in keys]
+
+        states = states.to(torch.float32)
+        next_states = next_states.to(torch.float32)
 
         q_values = self.online_network(states)
         q_values = q_values.gather(1, actions.unsqueeze(1)).squeeze(1)
