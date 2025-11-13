@@ -51,9 +51,8 @@ while elapsed < total_training_seconds:
         if not info.get("TimeLimit.truncated", False):
             agent.store_in_memory(state, action, reward, next_state, died)
 
-        if eps > 100:
-            # Let's first fill up the rm a bit
-            agent.optimize_model()
+
+        agent.optimize_model()
 
         state = next_state
 
