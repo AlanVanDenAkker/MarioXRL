@@ -15,11 +15,11 @@ class Agent:
         self.learn_step_counter = 0
 
         self.lr0 = 0.0025
-        self.H = 400_000
+        self.H = 800_000
         self.gamma = 0.99
         self.epsilon = 1
-        self.eps_start = 1
-        self.eps_min = 0.03
+        self.eps_min = 0.05
+        self.decay = 0.99999975
         self.batch_size = 32
         self.sync_network_rate = 10_000
         self.device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
@@ -33,7 +33,7 @@ class Agent:
         self.scheduler = torch.optim.lr_scheduler.LambdaLR(self.optimizer, lr_lambda=lambda t: max(0.00025 / self.lr0, 0.5 ** (t / self.H)))
         self.loss_fn = torch.nn.SmoothL1Loss()
 
-        replay_buffer_capacity = 500_000 # ca. 8 hour
+        replay_buffer_capacity = 200_000
         storage = LazyMemmapStorage(replay_buffer_capacity)
         self.replay_buffer = TensorDictReplayBuffer(storage=storage)
 
@@ -56,7 +56,7 @@ class Agent:
         return best_action, worst_action, importance
 
     def decay_epsilon(self):
-        self.epsilon = max(self.epsilon * self.decay, 0.05)
+        self.epsilon = max(self.epsilon * self.decay, self.eps_min)
 
     def store_in_memory(self, state, action, reward, next_state, done):
         state_tensor = torch.tensor(np.array(state), dtype=torch.uint8)
@@ -114,3 +114,5 @@ class Agent:
         self.optimizer.step()
         self.scheduler.step()
         self.learn_step_counter += 1
+
+        self.decay_epsilon()

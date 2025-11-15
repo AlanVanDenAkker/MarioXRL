@@ -15,7 +15,7 @@ warnings.filterwarnings("ignore", category=UserWarning)
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 start_time = time.time()
-nr_eps = 80_000
+nr_eps = 90_000
 
 env = gym_super_mario_bros.make('SuperMarioBros-1-1-v0')
 env = JoypadSpace(env, COMPLEX_MOVEMENT)
@@ -32,9 +32,6 @@ eps = -1
 
 while eps < nr_eps:
     eps += 1
-    # Lower the epsilon of the agent over each episode
-    progress = min(eps / nr_eps, 1.0)
-    agent.epsilon = agent.eps_min + (agent.eps_start - agent.eps_min) * np.exp(-5 * progress)
 
     done = False
     state = env.reset()
@@ -66,7 +63,7 @@ while eps < nr_eps:
             open(f"./Networks/info.txt", "w").close()
         with open(f"./Networks/info.txt", "a") as f:
             f.write(f'eps: {eps}, avg reward: {np.mean(rewards):.3f}, Epsilon: {agent.epsilon:.2f}, Learning Rate: '
-                    f'{agent.optimizer.param_groups[0]["lr"]:.4f}\n')
+                    f'{agent.optimizer.param_groups[0]["lr"]:.6f}\n')
 
 agent.save_model(f'./Networks/model_eps_{eps}.pth')
 
