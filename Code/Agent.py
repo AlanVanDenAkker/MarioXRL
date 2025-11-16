@@ -14,7 +14,7 @@ class Agent:
         self.num_actions = num_actions
         self.learn_step_counter = 0
 
-        self.lr0 = 0.003
+        self.lr0 = 0.00025
         self.H = 800_000
         self.gamma = 0.99
         self.epsilon = 1
@@ -30,10 +30,10 @@ class Agent:
         self.target_network.load_state_dict(self.online_network.state_dict())
 
         self.optimizer = torch.optim.Adam(self.online_network.parameters(), lr=self.lr0)
-        self.scheduler = torch.optim.lr_scheduler.LambdaLR(self.optimizer, lr_lambda=lambda t: max(0.00025 / self.lr0, 0.5 ** (t / self.H)))
+        self.scheduler = torch.optim.lr_scheduler.LambdaLR(self.optimizer, lr_lambda=lambda t: max(1e-5 / self.lr0, 0.5 ** (t / self.H)))
         self.loss_fn = torch.nn.SmoothL1Loss()
 
-        replay_buffer_capacity = 200_000
+        replay_buffer_capacity = 500_000
         storage = LazyMemmapStorage(replay_buffer_capacity)
         self.replay_buffer = TensorDictReplayBuffer(storage=storage)
 
@@ -81,6 +81,8 @@ class Agent:
         self.online_network.load_state_dict(torch.load(path, map_location=self.device))
         self.target_network.load_state_dict(torch.load(path, map_location=self.device))
 
+    def parameter_std(self):
+        return torch.cat([p.data.flatten() for p in self.online_network.parameters()]).std().item()
 
     def optimize_model(self):
         if len(self.replay_buffer) < self.batch_size:
@@ -102,8 +104,16 @@ class Agent:
         q_values = self.online_network(states)
         q_values = q_values.gather(1, actions.unsqueeze(1)).squeeze(1)
 
+        with torch.no_grad():
+            online_next_q = self.online_network(next_states)
+            target_next_q = self.target_network(next_states)
 
-        next_q = self.target_network(next_states).max(dim=1)[0]
+        best_actions = online_next_q.argmax(dim=1)
+
+        next_q = target_next_q.gather(
+            1, best_actions.unsqueeze(1)
+        ).squeeze(1)
+
 
         target_q = rewards + self.gamma * next_q * (1 - dones.float())
 

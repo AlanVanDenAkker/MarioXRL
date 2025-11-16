@@ -40,5 +40,4 @@ class AgentNN(nn.Module):
             param.requires_grad = False
 
     def forward(self, s):
-        state = s / 255.0
-        return self.network(state)
+        return self.network(s)

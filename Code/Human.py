@@ -31,7 +31,7 @@ env.render()
 env.unwrapped.viewer._window.set_size(550, 500)
 
 agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_space.n)
-agent.load_model('./Networks/model_eps_31000.pth')
+# agent.load_model('./Networks/model_eps_1500.pth')
 agent.epsilon = 0.0
 
 
@@ -79,9 +79,10 @@ def map_keys():
     else:
         return 0  # NOOP
 
-pic = 25
+pic = 33
 done = False
 total_reward = 0
+r = []
 while not done:
     action = map_keys()
 
@@ -108,6 +109,8 @@ while not done:
 
 
     state, reward, done, info     = env.step(action)
+    reward /= 30
+    r.append(reward)
     total_reward += reward
     env.render()
     time.sleep(1/25)
@@ -116,5 +119,6 @@ while not done:
         break
 
 env.close()
+print(f"minR: {min(r)}, meanR: {sum(r)/len(r)}, maxR: {max(r)}")
 print('Your total reward is', total_reward)
 listener.stop()

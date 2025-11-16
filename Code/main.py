@@ -40,6 +40,7 @@ while eps < nr_eps:
     while not done:
         action = agent.choose_action(state)
         next_state, reward, done, info = env.step(action)
+        reward /= 30
 
         died = done and not info.get("TimeLimit.truncated", False)
 
@@ -52,6 +53,7 @@ while eps < nr_eps:
         state = next_state
 
         eps_reward += reward
+        # env.render()
 
     rewards.append(eps_reward)
 
@@ -59,11 +61,13 @@ while eps < nr_eps:
     if eps % 500 == 0:
         agent.save_model(f'./Networks/model_eps_{eps}.pth')
 
+        param_std = agent.parameter_std()
+
         if not os.path.exists(f"./Networks/info.txt"):
             open(f"./Networks/info.txt", "w").close()
         with open(f"./Networks/info.txt", "a") as f:
             f.write(f'eps: {eps}, avg reward: {np.mean(rewards):.3f}, Epsilon: {agent.epsilon:.2f}, Learning Rate: '
-                    f'{agent.optimizer.param_groups[0]["lr"]:.6f}\n')
+                    f'{agent.optimizer.param_groups[0]["lr"]:.6f}, param std: {param_std:.4f}\n')
 
 agent.save_model(f'./Networks/model_eps_{eps}.pth')
 
