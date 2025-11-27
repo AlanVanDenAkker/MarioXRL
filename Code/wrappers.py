@@ -1,6 +1,6 @@
 import numpy as np
 from gym import Wrapper
-from gym.wrappers import GrayScaleObservation, ResizeObservation, FrameStack
+from gym.wrappers import GrayScaleObservation, ResizeObservation, FrameStack, TimeLimit
 
 class SkipFrame(Wrapper):
     def __init__(self, env, skip):
@@ -17,7 +17,7 @@ class SkipFrame(Wrapper):
             if done:
                 break
 
-        return next_state, reward, done, info
+        return next_state, total_reward, done, info
 
 
 def apply_wrappers(env):
@@ -25,5 +25,6 @@ def apply_wrappers(env):
     env = ResizeObservation(env, shape=84)
     env = GrayScaleObservation(env)
     env = FrameStack(env, num_stack=4, lz4_compress=True)
+    env = TimeLimit(env, max_episode_steps=5000)
     return env
 

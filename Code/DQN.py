@@ -27,7 +27,8 @@ class AgentNN(nn.Module):
         if freeze:
             self._freeze()
 
-        self.device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+        self.device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
+        self.to(self.device)
 
 
     def _get_conv_out(self, shape):
@@ -38,10 +39,37 @@ class AgentNN(nn.Module):
         for param in self.network.parameters():
             param.requires_grad = False
 
-
-    def forward(self, state):
-        return self.network(state)
-
+    def forward(self, s):
+        return self.network(s)
 
 
+class MarioEncoder(nn.Module):
+    def __init__(self, input_shape):
+        super().__init__()
+
+        self.conv_layers = nn.Sequential(
+            nn.Conv2d(input_shape[0], 32, kernel_size=8, stride=4),
+            nn.ReLU(),
+            nn.Conv2d(32, 64, kernel_size=4, stride=2),
+            nn.ReLU(),
+            nn.Conv2d(64, 64, kernel_size=3, stride=1),
+            nn.ReLU()
+        )
+
+        conv_out_size = self._get_conv_out(input_shape)
+
+        self.fc = nn.Sequential(
+            nn.Flatten(),
+            nn.Linear(conv_out_size, 512),
+            nn.ReLU()
+        )
+
+    def forward(self, x):
+        x = self.conv_layers(x)
+        x = self.fc(x)
+        return x
+
+    def _get_conv_out(self, shape):
+        o = self.conv_layers(torch.zeros(1, *shape))
+        return int(np.prod(o.size()))
 
