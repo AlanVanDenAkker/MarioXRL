@@ -31,7 +31,7 @@ env.render()
 env.unwrapped.viewer._window.set_size(550, 500)
 
 agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_space.n)
-# agent.load_model('./Networks/model_eps_1500.pth')
+agent.load_model('./Networks/model_eps_76000.pth')
 agent.epsilon = 0.0
 
 
@@ -100,8 +100,8 @@ while not done:
     if action == 998:
         pref_action = agent.choose_action(state)
         pref_action = action_dict[pref_action]
-        max_q, min_q, importance = agent.get_state_importance(state)
-        print(f"preferred action: {pref_action}, q_value: {max_q}, importance: {importance:.3f}")
+        max_q, min_q, importance, _ = agent.get_state_importance(state)
+        print(f"preferred action: {pref_action}, v(s): {max_q:.3f}, I(s  ): {importance:.3f}")
         time.sleep(0.3)
         action = 0
 
@@ -119,6 +119,6 @@ while not done:
         break
 
 env.close()
-print(f"minR: {min(r)}, meanR: {sum(r)/len(r)}, maxR: {max(r)}")
+print(f"minR: {min(r):.4f}, meanR: {sum(r)/len(r):.4f}, maxR: {max(r):.4f}")
 print('Your total reward is', total_reward)
 listener.stop()

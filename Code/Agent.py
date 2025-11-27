@@ -53,7 +53,8 @@ class Agent:
         best_action = torch.max(q_values).item()
         worst_action = torch.min(q_values).item()
         importance = best_action - worst_action
-        return best_action, worst_action, importance
+        full_q_values = q_values.squeeze(0).detach().cpu().numpy()
+        return best_action, worst_action, importance, full_q_values
 
     def decay_epsilon(self):
         self.epsilon = max(self.epsilon * self.decay, self.eps_min)
