@@ -1,6 +1,6 @@
 import torch
 import numpy as np
-from DQN import AgentNN
+from DQN import *
 
 from tensordict import TensorDict, nn
 from torchrl.data import TensorDictReplayBuffer, LazyMemmapStorage
@@ -10,7 +10,7 @@ from gym_super_mario_bros.actions import COMPLEX_MOVEMENT, RIGHT_ONLY
 
 
 class Agent:
-    def __init__(self, input_dims, num_actions):
+    def __init__(self, input_dims, num_actions, len_Z):
         self.num_actions = num_actions
         self.learn_step_counter = 0
 
@@ -24,13 +24,34 @@ class Agent:
         self.sync_network_rate = 10_000
         self.device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
 
+        # Load the actor network
+        self.online_actor = DiversityActor(input_dims, num_actions, len_Z)
+        self.online_actor.load_pretrained_encoder('./Networks/mario_encoder.pth')
+        self.target_actor = DiversityActor(input_dims, num_actions, len_Z, freeze=True)
+        self.target_actor.load_state_dict(self.online_actor.state_dict())
 
-        self.online_network = AgentNN(input_dims, num_actions)
-        self.target_network = AgentNN(input_dims, num_actions, freeze=True)
-        self.target_network.load_state_dict(self.online_network.state_dict())
+        # load the discriminator network
+        self.online_discriminator = DiversityDiscriminator(input_dims, len_Z)
+        self.online_discriminator.load_pretrained_encoder('./Networks/mario_encoder.pth')
+        self.target_discriminator = DiversityActor(input_dims, num_actions, len_Z, freeze=True)
+        self.target_discriminator.load_state_dict(self.online_actor.state_dict())
 
-        self.optimizer = torch.optim.Adam(self.online_network.parameters(), lr=self.lr0)
-        self.scheduler = torch.optim.lr_scheduler.LambdaLR(self.optimizer, lr_lambda=lambda t: max(1e-5 / self.lr0, 0.5 ** (t / self.H)))
+        self.optimizer_actor = torch.optim.Adam([
+            {"params": self.online_actor.conv_parameters(), "lr": self.lr0 * 0.1},
+            {"params": self.online_actor.nonconv_parameters(), "lr": self.lr0},
+        ])
+
+        self.optimizer_discriminator = torch.optim.Adam([
+            {"params": self.online_discriminator.conv_parameters(), "lr": self.lr0 * 0.1},
+            {"params": self.online_discriminator.nonconv_parameters(), "lr": self.lr0},
+        ])
+
+        self.scheduler_actor = torch.optim.lr_scheduler.LambdaLR(self.optimizer_actor, lr_lambda=lambda t: max(1e-5 / self.lr0,
+                                                                                                         0.5 ** (t / self.H)))
+
+        self.scheduler_discriminator = torch.optim.lr_scheduler.LambdaLR(self.optimizer_discriminator, lr_lambda=lambda t: max(1e-5 / self.lr0,
+                                                                                                         0.5 ** (t / self.H)))
+
         self.loss_fn = torch.nn.SmoothL1Loss()
 
         replay_buffer_capacity = 500_000
@@ -38,18 +59,18 @@ class Agent:
         self.replay_buffer = TensorDictReplayBuffer(storage=storage)
 
 
-    def choose_action(self, observation):
+    def choose_action(self, observation, z):
         if np.random.random() < self.epsilon:
             return np.random.randint(0, self.num_actions)
         else:
             observation = torch.tensor(np.array(observation), dtype=torch.float32).unsqueeze(0)\
-                .to(self.online_network.device)
-            return torch.argmax(self.online_network(observation)).item()
+                .to(self.online_actor.device)
+            return torch.argmax(self.online_actor(observation, z)).item()
 
     def get_state_importance(self, observation):
         observation = torch.tensor(np.array(observation), dtype=torch.float32).unsqueeze(0) \
-            .to(self.online_network.device)
-        q_values = self.online_network(observation)
+            .to(self.online_actor.device)
+        q_values = self.online_actor(observation)
         best_action = torch.max(q_values).item()
         worst_action = torch.min(q_values).item()
         importance = best_action - worst_action
