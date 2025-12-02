@@ -18,16 +18,10 @@ import warnings
 warnings.filterwarnings("ignore", category=UserWarning)
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
-nr_eps = 30_000
+nr_eps = 60_000
 
 Z = [0, 1, 2, 3, 4]
 len_Z = len(Z)
-
-delta = -0.22 # ln(0.8)
-R_target = 81.6 # 0.8 * BASELINE_REWARD
-
-J_ext_running = np.zeros(shape=5)
-J_div_running = np.zeros(shape=5)
 
 env = gym_super_mario_bros.make('SuperMarioBros-1-1-v0')
 env = JoypadSpace(env, COMPLEX_MOVEMENT)
@@ -37,7 +31,14 @@ replay_buffer = replay_buffer()
 agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_space.n, len_Z=len_Z, rm=replay_buffer)
 discriminator = Discriminator(input_dims=env.observation_space.shape, len_Z=len_Z, rm=replay_buffer)
 
+delta = -0.5108 # ln(0.6)
+R_target = 81.6 # 0.8 * BASELINE_REWARD
 
+J_ext_running = np.zeros(shape=5)
+J_div_running = np.zeros(shape=5)
+
+mask_d = torch.zeros(size=(1, 5)).squeeze(0).to(agent.device)
+mask_r = torch.zeros(size=(1, 5)).squeeze(0).to(agent.device)
 
 print(agent.device)
 print(agent.online_network.device)
@@ -66,7 +67,6 @@ while eps < nr_eps:
         r_ext /= 30
 
         r_int = discriminator.intrinsic_reward(next_state, z_idx)
-        r_int = max(r_int, -3) # Prevent big negative values
 
         died = done and not info.get("TimeLimit.truncated", False)
 
@@ -82,11 +82,10 @@ while eps < nr_eps:
 
         # env.render()
 
-    J_ext_running[z_idx] = 0.95 * J_ext_running[z_idx] + 0.05 * r_ex_episode_sum
-    J_div_running[z_idx] = 0.95 * J_div_running[z_idx] + 0.05 * (r_in_episode_sum / steps)
-
-    mask_d = torch.zeros(size=(1,5)).squeeze(0).to(agent.device)
-    mask_r = torch.zeros(size=(1,5)).squeeze(0).to(agent.device)
+    if steps > 0:
+        # If the rare occasion of mario directly crashing, we dont want div by zero
+        J_ext_running[z_idx] = 0.95 * J_ext_running[z_idx] + 0.05 * r_ex_episode_sum
+        J_div_running[z_idx] = 0.95 * J_div_running[z_idx] + 0.05 * (r_in_episode_sum / steps)
 
     if J_div_running[z_idx] >= delta:
         mask_d[z_idx] = 1
@@ -103,7 +102,7 @@ while eps < nr_eps:
         agent.optimize_model(mask_d, mask_r)
         discriminator.optimize_model()
 
-    if eps % 500 == 0:
+    if eps % 200 == 0:
 
         # --- CREATE FOLDERS IF NEEDED ---
         os.makedirs("./Networks/Actor", exist_ok=True)

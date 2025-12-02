@@ -1,5 +1,6 @@
 import torch
 import numpy as np
+import math
 from DQN import *
 
 from tensordict import TensorDict, nn
@@ -39,15 +40,26 @@ class Discriminator:
         observation = torch.tensor(np.array(observation), dtype=torch.float32).unsqueeze(0).to(self.online_network.device)
 
         # Compute probabilities over z
-        pred_z = self.online_network.forward(observation)
+        pred_z = self.online_network.forward(observation).clamp(min=1e-8)
         pred_z = torch.softmax(pred_z, dim=1)
 
         # What odds did I assign z?
         q_z = pred_z[0, z_idx]
 
         # Compute actual reward
-        others = [pred_z[0, i] for i in range(pred_z.size(1)) if i != z_idx]
-        r_int = min([torch.log(q_z / (q_z + q_zi)) for q_zi in others]).item()
+        vals = []
+        for i in range(pred_z.size(1)):
+            if i == z_idx:
+                continue
+            ratio = q_z / (q_z + pred_z[0, i] + 1e-8)
+            vals.append(torch.log(ratio + 1e-8))
+
+        r_int = torch.min(torch.stack(vals)).item()
+
+        # Make sure the reward is never nan or -inf
+        if not math.isfinite(r_int):
+            r_int = -3.0
+        r_int = max(min(r_int, 0.0), -3.0)
 
         return r_int
 
