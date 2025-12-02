@@ -1,5 +1,6 @@
 from collections import deque
 import random
+from HelperFunctions import *
 
 import gym_super_mario_bros
 from gym_super_mario_bros.actions import COMPLEX_MOVEMENT, RIGHT_ONLY
@@ -7,6 +8,7 @@ from gym_super_mario_bros.actions import COMPLEX_MOVEMENT, RIGHT_ONLY
 from nes_py.wrappers import JoypadSpace
 from  wrappers import apply_wrappers
 from Agent import Agent
+from Discriminator import Discriminator
 import torch
 import time
 import numpy as np
@@ -16,24 +18,30 @@ import warnings
 warnings.filterwarnings("ignore", category=UserWarning)
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
-nr_eps = 90_000
+nr_eps = 30_000
 
 Z = [0, 1, 2, 3, 4]
 len_Z = len(Z)
+
+delta = -0.22 # ln(0.8)
+R_target = 81.6 # 0.8 * BASELINE_REWARD
+
+J_ext_running = np.zeros(shape=5)
+J_div_running = np.zeros(shape=5)
 
 env = gym_super_mario_bros.make('SuperMarioBros-1-1-v0')
 env = JoypadSpace(env, COMPLEX_MOVEMENT)
 env = apply_wrappers(env)
 
-agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_space.n, len_Z=len_Z)
+replay_buffer = replay_buffer()
+agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_space.n, len_Z=len_Z, rm=replay_buffer)
+discriminator = Discriminator(input_dims=env.observation_space.shape, len_Z=len_Z, rm=replay_buffer)
+
+
 
 print(agent.device)
-print(agent.online_actor.device)
-print(agent.online_discriminator.device)
-
-agent.epsilon = 0.0
-
-rewards = deque([0.], maxlen=500)
+print(agent.online_network.device)
+print(discriminator.online_network.device)
 
 eps = -1
 
@@ -42,44 +50,103 @@ while eps < nr_eps:
 
     done = False
     state = env.reset()
-    eps_reward = 0.0
+    r_ex_episode_sum = 0
+    r_in_episode_sum = 0
 
-    z = torch.tensor([random.choice(Z)], device=agent.device)
+    z = torch.tensor([random.choice(Z)], dtype=torch.float32, device=agent.device)
+    z = torch.nn.functional.one_hot(z.long(), num_classes=len_Z).float()
+    z_idx = z.argmax().item()
 
+    steps = 0
 
     while not done:
         action = agent.choose_action(state, z)
-        next_state, reward, done, info = env.step(action)
-#         reward /= 30
-#
-#         died = done and not info.get("TimeLimit.truncated", False)
-#
-#         if not info.get("TimeLimit.truncated", False):
-#             agent.store_in_memory(state, action, reward, next_state, died)
-#
-#         if eps > 100:
-#             agent.optimize_model()
-#
-#         state = next_state
-#
-#         eps_reward += reward
-#         # env.render()
-#
-#     rewards.append(eps_reward)
-#
-#
-#     if eps % 500 == 0:
-#         agent.save_model(f'./Networks/model_eps_{eps}.pth')
-#
-#         param_std = agent.parameter_std()
-#
-#         if not os.path.exists(f"./Networks/info.txt"):
-#             open(f"./Networks/info.txt", "w").close()
-#         with open(f"./Networks/info.txt", "a") as f:
-#             f.write(f'eps: {eps}, avg reward: {np.mean(rewards):.3f}, Epsilon: {agent.epsilon:.2f}, Learning Rate: '
-#                     f'{agent.optimizer.param_groups[0]["lr"]:.6f}, param std: {param_std:.4f}\n')
-#
-# agent.save_model(f'./Networks/model_eps_{eps}.pth')
-#
-# env.close()
+
+        next_state, r_ext, done, info = env.step(action)
+        r_ext /= 30
+
+        r_int = discriminator.intrinsic_reward(next_state, z_idx)
+        r_int = max(r_int, -3) # Prevent big negative values
+
+        died = done and not info.get("TimeLimit.truncated", False)
+
+        if not info.get("TimeLimit.truncated", False):
+            replay_buffer.store_in_memory(state, action, r_ext, r_int, z_idx, next_state, died)
+
+        # Accumulate episode returns
+        r_ex_episode_sum += r_ext
+        r_in_episode_sum += r_int
+
+        state = next_state
+        steps += 1
+
+        # env.render()
+
+    J_ext_running[z_idx] = 0.95 * J_ext_running[z_idx] + 0.05 * r_ex_episode_sum
+    J_div_running[z_idx] = 0.95 * J_div_running[z_idx] + 0.05 * (r_in_episode_sum / steps)
+
+    mask_d = torch.zeros(size=(1,5)).squeeze(0).to(agent.device)
+    mask_r = torch.zeros(size=(1,5)).squeeze(0).to(agent.device)
+
+    if J_div_running[z_idx] >= delta:
+        mask_d[z_idx] = 1
+    else:
+        mask_d[z_idx] = 0
+
+    if J_ext_running[z_idx] >= R_target:
+        mask_r[z_idx] = 1
+    else:
+        mask_r[z_idx] = 0
+
+    for s in range(steps):
+        # We will train just as long as the episode took
+        agent.optimize_model(mask_d, mask_r)
+        discriminator.optimize_model()
+
+    if eps % 500 == 0:
+
+        # --- CREATE FOLDERS IF NEEDED ---
+        os.makedirs("./Networks/Actor", exist_ok=True)
+        os.makedirs("./Networks/Discriminator", exist_ok=True)
+
+        # --- SAVE MODELS ---
+        torch.save(agent.online_network.state_dict(),
+                   f'./Networks/Actor/actor_eps_{eps}.pth')
+
+        torch.save(discriminator.online_network.state_dict(),
+                   f'./Networks/Discriminator/disc_eps_{eps}.pth')
+
+        # --- COLLECT STATS ---
+        actor_std = agent.parameter_std()
+        disc_std  = discriminator.parameter_std()
+
+        actor_lr = agent.optimizer.param_groups[0]["lr"]
+
+        # DGPO running stats (lists over skills)
+        J_ext_list = [float(v) for v in J_ext_running]
+        J_div_list = [float(v) for v in J_div_running]
+
+        mask_d_list = [int(v) for v in mask_d]
+        mask_r_list = [int(v) for v in mask_r]
+
+        # --- WRITE INFO ---
+        with open("./Networks/info.txt", "a") as f:
+            f.write(
+                f"eps: {eps}, \n"
+                f"epsilon: {agent.epsilon:.3f}, \n"
+                f"actor_std: {actor_std:.4f}, disc_std: {disc_std:.4f}, \n"
+                f"J_ext: {np.round(J_ext_list, 3)}, \n"
+                f"J_div: {np.round(J_div_list, 3)}, \n"
+                f"mask_d: {mask_d_list}, \n"
+                f"mask_r: {mask_r_list}\n"
+                "\n"
+            )
+
+torch.save(agent.online_network.state_dict(),
+           f'./Networks/Actor/actor_eps_{eps}.pth')
+
+torch.save(discriminator.online_network.state_dict(),
+           f'./Networks/Discriminator/disc_eps_{eps}.pth')
+
+env.close()
 

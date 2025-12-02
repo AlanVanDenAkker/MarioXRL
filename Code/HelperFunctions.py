@@ -3,6 +3,10 @@ import pandas as pd
 import os
 import cv2
 
+from tensordict import TensorDict, nn
+from torchrl.data import TensorDictReplayBuffer, LazyMemmapStorage
+import torch
+
 def save_step_data(episode, step, state, color_image, importance, q_values=None, save_dir="recordings"):
     """
     Sla relevante informatie per stap op voor latere XAI-analyse.
@@ -34,3 +38,30 @@ def save_step_data(episode, step, state, color_image, importance, q_values=None,
         "importance": importance,
         "q_values": q_values_serializable
     }
+
+
+class replay_buffer:
+    def __init__(self):
+        replay_buffer_capacity = 500_000
+        storage = LazyMemmapStorage(replay_buffer_capacity)
+        self.replay_buffer = TensorDictReplayBuffer(storage=storage)
+
+    def store_in_memory(self, state, action, reward_ext, reward_int, z, next_state, done):
+        state_tensor = torch.tensor(np.array(state), dtype=torch.uint8)
+        next_state_tensor = torch.tensor(np.array(next_state), dtype=torch.uint8)
+
+        self.replay_buffer.add(TensorDict({
+            "state": state_tensor,
+            "action": torch.tensor(action),
+            "reward_ext": torch.tensor(reward_ext, dtype=torch.float32),
+            "reward_int": torch.tensor(reward_int, dtype=torch.float32),
+            "z": torch.tensor(z, dtype=torch.float32),
+            "next_state": next_state_tensor,
+            "done": torch.tensor(done)
+        }, batch_size=[]))
+
+    def __len__(self):
+        return len(self.replay_buffer)
+
+    def sample(self, batch_size):
+        return self.replay_buffer.sample(batch_size)
