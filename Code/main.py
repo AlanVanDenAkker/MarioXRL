@@ -83,7 +83,7 @@ while eps < nr_eps:
         # env.render()
 
     if steps > 0:
-        # If the rare occasion of mario directly crashing, we dont want div by zero
+        # If the rare occasion of mario directly crashing, we don't want div by zero
         J_ext_running[z_idx] = 0.95 * J_ext_running[z_idx] + 0.05 * r_ex_episode_sum
         J_div_running[z_idx] = 0.95 * J_div_running[z_idx] + 0.05 * (r_in_episode_sum / steps)
 
