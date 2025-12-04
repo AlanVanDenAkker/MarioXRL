@@ -134,6 +134,7 @@ while eps < nr_eps:
                 f"eps: {eps}, \n"
                 f"epsilon: {agent.epsilon:.3f}, \n"
                 f"actor_std: {actor_std:.4f}, disc_std: {disc_std:.4f}, \n"
+                f"actor_lr: {actor_lr:.4f}, \n"
                 f"J_ext: {np.round(J_ext_list, 3)}, \n"
                 f"J_div: {np.round(J_div_list, 3)}, \n"
                 f"mask_d: {mask_d_list}, \n"
