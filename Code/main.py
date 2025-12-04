@@ -80,7 +80,7 @@ while eps < nr_eps:
         state = next_state
         steps += 1
 
-        env.render()
+        # env.render()
 
     if steps > 0:
         # If the rare occasion of mario directly crashing, we don't want div by zero
