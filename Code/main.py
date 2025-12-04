@@ -31,7 +31,7 @@ replay_buffer = replay_buffer()
 agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_space.n, len_Z=len_Z, rm=replay_buffer)
 discriminator = Discriminator(input_dims=env.observation_space.shape, len_Z=len_Z, rm=replay_buffer)
 
-delta = -0.5108 # ln(0.6)
+delta = -0.4307 # ln(0.65)
 R_target = 81.6 # 0.8 * BASELINE_REWARD
 
 J_ext_running = np.zeros(shape=5)
@@ -80,7 +80,7 @@ while eps < nr_eps:
         state = next_state
         steps += 1
 
-        # env.render()
+        env.render()
 
     if steps > 0:
         # If the rare occasion of mario directly crashing, we don't want div by zero
