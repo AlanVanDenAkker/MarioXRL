@@ -14,9 +14,8 @@ class Discriminator:
     def __init__(self, input_dims, len_Z, rm):
         self.learn_step_counter = 0
 
-        self.lr0 = 15e-5
-        self.batch_size = 32
-        self.sync_network_rate = 10_000
+        self.lr0 = 2e-4
+        self.batch_size = 60
         self.device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
 
         # load the discriminator network
@@ -63,17 +62,20 @@ class Discriminator:
 
         return r_int
 
+    def predict(self, observation, z_idx):
+        # Recompute observation
+        observation = torch.tensor(np.array(observation), dtype=torch.float32).unsqueeze(0).to(
+            self.online_network.device)
 
+        # Compute probabilities over z
+        pred_z = self.online_network.forward(observation)
+        pred_z = torch.softmax(pred_z, dim=1)
+        # return pred_z
 
-    def get_state_importance(self, observation):
-        observation = torch.tensor(np.array(observation), dtype=torch.float32).unsqueeze(0) \
-            .to(self.online_actor.device)
-        q_values = self.online_actor(observation)
-        best_action = torch.max(q_values).item()
-        worst_action = torch.min(q_values).item()
-        importance = best_action - worst_action
-        full_q_values = q_values.squeeze(0).detach().cpu().numpy()
-        return best_action, worst_action, importance, full_q_values
+        # What odds did I assign z?
+        q_z = pred_z[0, z_idx]
+
+        return q_z.item()
 
     def save_model(self, path):
         torch.save(self.online_network.state_dict(), path)
@@ -90,7 +92,7 @@ class Discriminator:
 
         self.optimizer.zero_grad()
 
-        samples = self.replay_buffer.sample(self.batch_size).to(self.online_network.device)
+        samples = self.replay_buffer.sample_stratified(self.batch_size).to(self.online_network.device)
 
         # state, action, r_ext, r_int, z_idx, next_state, died
         keys = ('z', 'next_state')

@@ -5,6 +5,7 @@ import cv2
 from tensordict import TensorDict, nn
 from torchrl.data import TensorDictReplayBuffer, LazyMemmapStorage
 import torch
+import random
 
 def save_step_data(episode, step, state, color_image, importance, q_values=None, save_dir="recordings"):
     """
@@ -40,15 +41,23 @@ def save_step_data(episode, step, state, color_image, importance, q_values=None,
 
 
 class replay_buffer:
-    def __init__(self):
-        replay_buffer_capacity = 500_000
+    def __init__(self, len_Z):
+        self.len_Z = len_Z
+        replay_buffer_capacity = 400_000
+
         storage = LazyMemmapStorage(replay_buffer_capacity)
         self.replay_buffer = TensorDictReplayBuffer(storage=storage)
+
+        # Voor stratified sampling
+        self.indices_by_z = {z: [] for z in range(len_Z)}
+        self.next_idx = 0
+        self.capacity = replay_buffer_capacity
 
     def store_in_memory(self, state, action, reward_ext, reward_int, z, next_state, done):
         state_tensor = torch.tensor(np.array(state), dtype=torch.uint8)
         next_state_tensor = torch.tensor(np.array(next_state), dtype=torch.uint8)
 
+        # Add to storage
         self.replay_buffer.add(TensorDict({
             "state": state_tensor,
             "action": torch.tensor(action),
@@ -59,8 +68,31 @@ class replay_buffer:
             "done": torch.tensor(done)
         }, batch_size=[]))
 
+        idx = self.next_idx
+        self.next_idx = (self.next_idx + 1) % self.capacity
+
+        for key in self.indices_by_z:
+            if idx in self.indices_by_z[key]:
+                self.indices_by_z[key].remove(idx)
+
+        self.indices_by_z[int(z)].append(idx)
+
     def __len__(self):
         return len(self.replay_buffer)
 
     def sample(self, batch_size):
         return self.replay_buffer.sample(batch_size)
+
+    def sample_stratified(self, batch_size):
+        per_class = batch_size // self.len_Z
+        total_indices = []
+
+        for z in range(self.len_Z):
+            bucket = self.indices_by_z[z]
+            if len(bucket) > 0:
+                total_indices.extend(random.sample(bucket, min(per_class, len(bucket))))
+
+        return self.replay_buffer._storage[total_indices]
+
+
+

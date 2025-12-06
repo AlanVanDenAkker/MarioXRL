@@ -15,7 +15,7 @@ class Agent:
         self.learn_step_counter = 0
 
         self.lr0 = 1e-4
-        self.H = 800_000
+        self.H = 1_200_000
         self.gamma = 0.99
         self.epsilon = 1
         self.eps_min = 0.05

@@ -27,18 +27,18 @@ env = gym_super_mario_bros.make('SuperMarioBros-1-1-v0')
 env = JoypadSpace(env, COMPLEX_MOVEMENT)
 env = apply_wrappers(env)
 
-replay_buffer = replay_buffer()
+replay_buffer = replay_buffer(len_Z)
 agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_space.n, len_Z=len_Z, rm=replay_buffer)
 discriminator = Discriminator(input_dims=env.observation_space.shape, len_Z=len_Z, rm=replay_buffer)
 
 delta = -0.4307 # ln(0.65)
 R_target = 81.6 # 0.8 * BASELINE_REWARD
 
-J_ext_running = np.zeros(shape=5)
-J_div_running = np.zeros(shape=5)
+J_ext_running = np.ones(shape=len_Z)
+J_div_running = -3 * np.ones(shape=len_Z)
 
-mask_d = torch.zeros(size=(1, 5)).squeeze(0).to(agent.device)
-mask_r = torch.zeros(size=(1, 5)).squeeze(0).to(agent.device)
+mask_d = torch.zeros(size=(1, len_Z)).squeeze(0).to(agent.device)
+mask_r = torch.zeros(size=(1, len_Z)).squeeze(0).to(agent.device)
 
 print(agent.device)
 print(agent.online_network.device)
@@ -99,10 +99,11 @@ while eps < nr_eps:
 
     for s in range(steps):
         # We will train just as long as the episode took
-        agent.optimize_model(mask_d, mask_r)
         discriminator.optimize_model()
+        agent.optimize_model(mask_d, mask_r)
 
-    if eps % 200 == 0:
+
+    if eps % 100 == 0:
 
         # --- CREATE FOLDERS IF NEEDED ---
         os.makedirs("./Networks/Actor", exist_ok=True)
@@ -119,7 +120,7 @@ while eps < nr_eps:
         actor_std = agent.parameter_std()
         disc_std  = discriminator.parameter_std()
 
-        actor_lr = agent.optimizer.param_groups[0]["lr"]
+        actor_lr = agent.optimizer.param_groups[1]["lr"]
 
         # DGPO running stats (lists over skills)
         J_ext_list = [float(v) for v in J_ext_running]
@@ -134,9 +135,9 @@ while eps < nr_eps:
                 f"eps: {eps}, \n"
                 f"epsilon: {agent.epsilon:.3f}, \n"
                 f"actor_std: {actor_std:.4f}, disc_std: {disc_std:.4f}, \n"
-                f"actor_lr: {actor_lr:.4f}, \n"
-                f"J_ext: {np.round(J_ext_list, 3)}, \n"
+                f"actor_lr: {actor_lr:.6f}, \n"
                 f"J_div: {np.round(J_div_list, 3)}, \n"
+                f"J_ext: {np.round(J_ext_list, 3)}, \n"
                 f"mask_d: {mask_d_list}, \n"
                 f"mask_r: {mask_r_list}\n"
                 "\n"
