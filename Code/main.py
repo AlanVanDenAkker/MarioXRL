@@ -6,7 +6,7 @@ import gym_super_mario_bros
 from gym_super_mario_bros.actions import COMPLEX_MOVEMENT, RIGHT_ONLY
 
 from nes_py.wrappers import JoypadSpace
-from  wrappers import apply_wrappers
+from wrappers import apply_wrappers, ScheduledTimeLimit
 from Agent import Agent
 from Discriminator import Discriminator
 import torch
@@ -18,9 +18,9 @@ import warnings
 warnings.filterwarnings("ignore", category=UserWarning)
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
-nr_eps = 60_000
+nr_eps = 40_000
 
-Z = [0, 1, 2, 3, 4]
+Z = [0, 1, 2]
 len_Z = len(Z)
 
 env = gym_super_mario_bros.make('SuperMarioBros-1-1-v0')
@@ -129,6 +129,8 @@ while eps < nr_eps:
         mask_d_list = [int(v) for v in mask_d]
         mask_r_list = [int(v) for v in mask_r]
 
+        time_limit = get_timelimit(env)
+
         # --- WRITE INFO ---
         with open("./Networks/info.txt", "a") as f:
             f.write(
@@ -140,6 +142,7 @@ while eps < nr_eps:
                 f"J_ext: {np.round(J_ext_list, 3)}, \n"
                 f"mask_d: {mask_d_list}, \n"
                 f"mask_r: {mask_r_list}\n"
+                f"time_limit: {time_limit}, \n"
                 "\n"
             )
 

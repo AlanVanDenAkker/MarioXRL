@@ -40,6 +40,14 @@ def save_step_data(episode, step, state, color_image, importance, q_values=None,
     }
 
 
+def get_timelimit(env):
+    from gym.wrappers import TimeLimit
+    while not isinstance(env, TimeLimit):
+        env = env.env
+    return env._max_episode_steps
+
+
+
 class replay_buffer:
     def __init__(self, len_Z):
         self.len_Z = len_Z

@@ -14,7 +14,7 @@ class Discriminator:
     def __init__(self, input_dims, len_Z, rm):
         self.learn_step_counter = 0
 
-        self.lr0 = 2e-4
+        self.lr0 = 15e-5
         self.batch_size = 60
         self.device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
 

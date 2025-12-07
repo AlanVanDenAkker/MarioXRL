@@ -94,7 +94,7 @@ class Agent:
         states, actions, r_ext, r_int, z_idx, next_states, dones = [samples[key] for key in keys]
 
         # Re one-hot encode the z
-        z = torch.nn.functional.one_hot(z_idx.long(), num_classes=5).float()
+        z = torch.nn.functional.one_hot(z_idx.long(), num_classes=3).float()
 
         # Reward computation
         d = mask_d[z_idx.long()]  # shape [B], 0/1
