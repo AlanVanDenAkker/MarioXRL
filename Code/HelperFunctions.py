@@ -1,4 +1,5 @@
 import numpy as np
+import pandas as pd
 import os
 import cv2
 
@@ -46,8 +47,6 @@ def get_timelimit(env):
         env = env.env
     return env._max_episode_steps
 
-
-
 class replay_buffer:
     def __init__(self, len_Z):
         self.len_Z = len_Z
@@ -61,9 +60,10 @@ class replay_buffer:
         self.next_idx = 0
         self.capacity = replay_buffer_capacity
 
-    def store_in_memory(self, state, action, reward_ext, reward_int, z, next_state, done):
+    def store_in_memory(self, state, action, reward_ext, reward_int, z, next_state, disc_state, done):
         state_tensor = torch.tensor(np.array(state), dtype=torch.uint8)
         next_state_tensor = torch.tensor(np.array(next_state), dtype=torch.uint8)
+        disc_state_tensor = torch.tensor(np.array(disc_state), dtype=torch.uint8)
 
         # Add to storage
         self.replay_buffer.add(TensorDict({
@@ -73,6 +73,7 @@ class replay_buffer:
             "reward_int": torch.tensor(reward_int, dtype=torch.float32),
             "z": torch.tensor(z, dtype=torch.float32),
             "next_state": next_state_tensor,
+            "disc_state": disc_state_tensor,
             "done": torch.tensor(done)
         }, batch_size=[]))
 
@@ -101,6 +102,36 @@ class replay_buffer:
                 total_indices.extend(random.sample(bucket, min(per_class, len(bucket))))
 
         return self.replay_buffer._storage[total_indices]
+
+
+def prepare_disc_frame(frame):
+    small = cv2.resize(frame, (32, 32), interpolation=cv2.INTER_AREA)
+    small_blur = cv2.GaussianBlur(small, (3, 3), 0.5)
+
+    return small_blur[None, ...]
+
+
+def load_params_from_file(default_delta, default_r_target, path="./Code/params.txt"):
+    delta_val = default_delta
+    r_target_val = default_r_target
+
+    try:
+        with open(path, "r") as f:
+            for line in f:
+                if line.startswith("delta"):
+                    delta_val = float(line.split("=")[1])
+                elif line.startswith("R_target"):
+                    r_target_val = float(line.split("=")[1])
+    except:
+        pass
+
+    return delta_val, r_target_val
+
+
+
+
+
+
 
 
 

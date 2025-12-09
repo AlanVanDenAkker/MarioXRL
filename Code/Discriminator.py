@@ -2,6 +2,7 @@ import torch
 import numpy as np
 import math
 from DQN import *
+from HelperFunctions import *
 
 from tensordict import TensorDict, nn
 from torchrl.data import TensorDictReplayBuffer, LazyMemmapStorage
@@ -20,13 +21,8 @@ class Discriminator:
 
         # load the discriminator network
         self.online_network = DiversityDiscriminator(input_dims, len_Z)
-        self.online_network.load_pretrained_encoder('./Networks/mario_encoder.pth')
 
-        self.optimizer = torch.optim.Adam([
-            {"params": self.online_network.conv_parameters(), "lr": self.lr0 * 0.1},
-            {"params": self.online_network.nonconv_parameters(), "lr": self.lr0},
-        ])
-
+        self.optimizer = torch.optim.Adam(self.online_network.parameters(), self.lr0)
 
         self.loss_fn = torch.nn.CrossEntropyLoss()
 
@@ -95,12 +91,12 @@ class Discriminator:
         samples = self.replay_buffer.sample_stratified(self.batch_size).to(self.online_network.device)
 
         # state, action, r_ext, r_int, z_idx, next_state, died
-        keys = ('z', 'next_state')
+        keys = ('z', 'disc_state')
 
-        z_idx, next_states = [samples[key] for key in keys]
-        next_states = next_states.to(torch.float32)
+        z_idx, disc_states = [samples[key] for key in keys]
+        disc_states = disc_states.to(torch.float32)
 
-        pred_z = self.online_network(next_states) # Pred_z zijn logits
+        pred_z = self.online_network(disc_states) # Pred_z zijn logits
 
         # Calc loss
         loss = self.loss_fn(pred_z, z_idx.long())

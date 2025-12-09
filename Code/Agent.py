@@ -18,7 +18,7 @@ class Agent:
         self.H = 1_200_000
         self.gamma = 0.99
         self.epsilon = 1
-        self.eps_min = 0.05
+        self.eps_min = 0.1
         self.decay = 0.99999975
         self.batch_size = 32
         self.sync_network_rate = 10_000

@@ -1,9 +1,11 @@
 from collections import deque
 import random
 from HelperFunctions import *
+from State_builder import *
 
 import gym_super_mario_bros
 from gym_super_mario_bros.actions import COMPLEX_MOVEMENT, RIGHT_ONLY
+import matplotlib.pyplot as plt
 
 from nes_py.wrappers import JoypadSpace
 from wrappers import apply_wrappers, ScheduledTimeLimit
@@ -18,7 +20,8 @@ import warnings
 warnings.filterwarnings("ignore", category=UserWarning)
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
-nr_eps = 40_000
+
+nr_eps = 30_000
 
 Z = [0, 1, 2]
 len_Z = len(Z)
@@ -29,10 +32,11 @@ env = apply_wrappers(env)
 
 replay_buffer = replay_buffer(len_Z)
 agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_space.n, len_Z=len_Z, rm=replay_buffer)
-discriminator = Discriminator(input_dims=env.observation_space.shape, len_Z=len_Z, rm=replay_buffer)
+discriminator = Discriminator(input_dims=(1, 32, 32), len_Z=len_Z, rm=replay_buffer)
 
 delta = -0.4307 # ln(0.65)
 R_target = 81.6 # 0.8 * BASELINE_REWARD
+delta, R_target = load_params_from_file(delta, R_target)
 
 J_ext_running = np.ones(shape=len_Z)
 J_div_running = -3 * np.ones(shape=len_Z)
@@ -64,14 +68,15 @@ while eps < nr_eps:
         action = agent.choose_action(state, z)
 
         next_state, r_ext, done, info = env.step(action)
+        disc_state = prepare_disc_frame(next_state[3])
         r_ext /= 30
 
-        r_int = discriminator.intrinsic_reward(next_state, z_idx)
+        r_int = discriminator.intrinsic_reward(disc_state, z_idx)
 
         died = done and not info.get("TimeLimit.truncated", False)
 
         if not info.get("TimeLimit.truncated", False):
-            replay_buffer.store_in_memory(state, action, r_ext, r_int, z_idx, next_state, died)
+            replay_buffer.store_in_memory(state, action, r_ext, r_int, z_idx, next_state, disc_state, died)
 
         # Accumulate episode returns
         r_ex_episode_sum += r_ext
@@ -86,6 +91,9 @@ while eps < nr_eps:
         # If the rare occasion of mario directly crashing, we don't want div by zero
         J_ext_running[z_idx] = 0.95 * J_ext_running[z_idx] + 0.05 * r_ex_episode_sum
         J_div_running[z_idx] = 0.95 * J_div_running[z_idx] + 0.05 * (r_in_episode_sum / steps)
+
+    # See if we changed the learning params
+    delta, R_target = load_params_from_file(delta, R_target)
 
     if J_div_running[z_idx] >= delta:
         mask_d[z_idx] = 1
@@ -153,4 +161,3 @@ torch.save(discriminator.online_network.state_dict(),
            f'./Networks/Discriminator/disc_eps_{eps}.pth')
 
 env.close()
-

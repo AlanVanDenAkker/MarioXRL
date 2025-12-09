@@ -153,11 +153,11 @@ class DiversityDiscriminator(nn.Module):
     def __init__(self, input_shape, len_Z, freeze=False):
         super(DiversityDiscriminator, self).__init__()
         self.conv_layers = nn.Sequential(
-            nn.Conv2d(input_shape[0], 32, kernel_size=8, stride=4),
+            nn.Conv2d(1, 32, kernel_size=3, stride=2),  # 42 → 21
             nn.ReLU(),
-            nn.Conv2d(32, 64, kernel_size=4, stride=2),
+            nn.Conv2d(32, 64, kernel_size=3, stride=2),  # 21 → 10
             nn.ReLU(),
-            nn.Conv2d(64, 64, kernel_size=3, stride=1),
+            nn.Conv2d(64, 64, kernel_size=3, stride=2),  # 10 → 4
             nn.ReLU()
         )
 
@@ -190,27 +190,6 @@ class DiversityDiscriminator(nn.Module):
     def _get_conv_out(self, shape):
         o = self.conv_layers(torch.zeros(1, *shape))
         return int(np.prod(o.size()))
-
-    def load_pretrained_encoder(self, path):
-        sd = torch.load(path)
-
-        # Conv layers overnemen
-        self.conv_layers.load_state_dict({
-            k[len("conv_layers."):]: v
-            for k, v in sd.items() if k.startswith("conv_layers.")
-        })
-
-        # Eerste FC-layer (fc_encoder[1]) overnemen
-        self.fc_encoder[1].load_state_dict({
-            k[len("fc.1."):]: v
-            for k, v in sd.items() if k.startswith("fc.1.")
-        })
-
-    def conv_parameters(self):
-        return list(self.conv_layers.parameters())
-
-    def nonconv_parameters(self):
-        return [p for n, p in self.named_parameters() if not n.startswith("conv_layers")]
 
     def numel(self):
         return sum(p.numel() for p in self.parameters())

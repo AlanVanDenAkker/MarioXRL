@@ -71,9 +71,9 @@ thresholds = {
 
 templates = {}
 
-for template in os.listdir('../recordings/templates/'):
+for template in os.listdir('./recordings/templates/'):
     try:
-        arr = np.load(f'../recordings/templates/{template}')
+        arr = np.load(f'./recordings/templates/{template}')
         key = template.replace('.npy', '')
         templates[key] = {"img" : arr, "thresh" : thresholds[key]}
     except ValueError:
