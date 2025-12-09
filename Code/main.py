@@ -4,7 +4,6 @@ from HelperFunctions import *
 
 import gym_super_mario_bros
 from gym_super_mario_bros.actions import COMPLEX_MOVEMENT, RIGHT_ONLY
-import matplotlib.pyplot as plt
 
 from nes_py.wrappers import JoypadSpace
 from wrappers import apply_wrappers, ScheduledTimeLimit
