@@ -91,7 +91,8 @@ class DiversityActor(nn.Module):
         self.fc_encoder = nn.Sequential(
             nn.Flatten(),
             nn.Linear(conv_out_size, 512),
-            nn.ReLU()
+            nn.ReLU(),
+            nn.Dropout(p=0.15),
         )
 
         self.z_layers = nn.Sequential(
@@ -102,6 +103,7 @@ class DiversityActor(nn.Module):
         self.fc = nn.Sequential(
             nn.Linear(1024, 512),
             nn.ReLU(),
+            nn.Dropout(p=0.15),
             nn.Linear(512, num_actions)
         )
 
@@ -163,16 +165,14 @@ class DiversityDiscriminator(nn.Module):
 
         conv_out_size = self._get_conv_out(input_shape)
 
-        self.fc_encoder = nn.Sequential(
-            nn.Flatten(),
-            nn.Linear(conv_out_size, 512),
-            nn.ReLU()
-        )
-
         self.fc = nn.Sequential(
-            nn.Linear(512, 512),
+            nn.Flatten(),
+            nn.Linear(conv_out_size, 256),
+            nn.Dropout(p=0.15),
+            nn.Linear(256, 128),
             nn.ReLU(),
-            nn.Linear(512, len_Z)
+            nn.Dropout(p=0.1),
+            nn.Linear(128, len_Z)
         )
 
         self.device = torch.device(
@@ -182,7 +182,6 @@ class DiversityDiscriminator(nn.Module):
 
     def forward(self, s):
         s = self.conv_layers(s)
-        s = self.fc_encoder(s)
 
         pred_z = self.fc(s)
         return pred_z

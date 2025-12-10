@@ -19,7 +19,7 @@ warnings.filterwarnings("ignore", category=UserWarning)
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 
-nr_eps = 30_000
+nr_eps = 40_000
 
 Z = [0, 1, 2]
 len_Z = len(Z)

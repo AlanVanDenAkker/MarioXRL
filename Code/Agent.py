@@ -1,6 +1,7 @@
 import torch
 import numpy as np
 from DQN import *
+from HelperFunctions import *
 
 from tensordict import TensorDict, nn
 from torchrl.data import TensorDictReplayBuffer, LazyMemmapStorage
@@ -31,8 +32,13 @@ class Agent:
         self.target_network.load_state_dict(self.online_network.state_dict())
 
         self.optimizer = torch.optim.Adam([
-            {"params": self.online_network.conv_parameters(), "lr": self.lr0 * 0.1},
-            {"params": self.online_network.nonconv_parameters(), "lr": self.lr0},
+            {"params": self.online_network.conv_parameters(),
+             "lr": self.lr0 * 0.3,
+             "weight_decay": 1e-5},
+
+            {"params": self.online_network.nonconv_parameters(),
+             "lr": self.lr0,
+             "weight_decay": 1e-5},
         ])
 
         self.scheduler = torch.optim.lr_scheduler.LambdaLR(self.optimizer, lr_lambda=lambda t: max(1e-5 / self.lr0,
@@ -47,6 +53,7 @@ class Agent:
         if np.random.random() < self.epsilon:
             return np.random.randint(0, self.num_actions)
         else:
+            self.online_network.eval()
             observation = torch.tensor(np.array(observation), dtype=torch.float32).unsqueeze(0)\
                 .to(self.online_network.device)
             return torch.argmax(self.online_network(observation, z)).item()
@@ -79,6 +86,7 @@ class Agent:
         return torch.cat([p.data.flatten() for p in self.online_network.parameters()]).std().item()
 
     def optimize_model(self, mask_d, mask_r):
+        self.online_network.train()
         if len(self.replay_buffer) < self.batch_size:
             return
 
@@ -92,6 +100,7 @@ class Agent:
         keys = ('state', 'action', 'reward_ext', 'reward_int', 'z', 'next_state', 'done')
 
         states, actions, r_ext, r_int, z_idx, next_states, dones = [samples[key] for key in keys]
+        states = random_shift(states); next_states = random_shift(next_states) # to prevent overfitting
 
         # Re one-hot encode the z
         z = torch.nn.functional.one_hot(z_idx.long(), num_classes=3).float()

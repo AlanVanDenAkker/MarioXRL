@@ -22,7 +22,7 @@ class Discriminator:
         # load the discriminator network
         self.online_network = DiversityDiscriminator(input_dims, len_Z)
 
-        self.optimizer = torch.optim.Adam(self.online_network.parameters(), self.lr0)
+        self.optimizer = torch.optim.Adam(self.online_network.parameters(), self.lr0, weight_decay=5e-5)
 
         self.loss_fn = torch.nn.CrossEntropyLoss()
 
@@ -30,6 +30,8 @@ class Discriminator:
 
 
     def intrinsic_reward(self, observation, z_idx):
+
+        self.online_network.eval()
 
         # Recompute observation
         observation = torch.tensor(np.array(observation), dtype=torch.float32).unsqueeze(0).to(self.online_network.device)
@@ -59,6 +61,7 @@ class Discriminator:
         return r_int
 
     def predict(self, observation, z_idx):
+        self.online_network.eval()
         # Recompute observation
         observation = torch.tensor(np.array(observation), dtype=torch.float32).unsqueeze(0).to(
             self.online_network.device)
@@ -83,6 +86,7 @@ class Discriminator:
         return torch.cat([p.data.flatten() for p in self.online_network.parameters()]).std().item()
 
     def optimize_model(self):
+        self.online_network.train()
         if len(self.replay_buffer) < self.batch_size:
             return
 
@@ -94,6 +98,7 @@ class Discriminator:
         keys = ('z', 'disc_state')
 
         z_idx, disc_states = [samples[key] for key in keys]
+        disc_states = random_shift(disc_states, pad=1)
         disc_states = disc_states.to(torch.float32)
 
         pred_z = self.online_network(disc_states) # Pred_z zijn logits

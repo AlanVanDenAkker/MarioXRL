@@ -5,6 +5,7 @@ import cv2
 from tensordict import TensorDict, nn
 from torchrl.data import TensorDictReplayBuffer, LazyMemmapStorage
 import torch
+import torch.nn.functional as F
 import random
 
 def save_step_data(episode, step, state, color_image, importance, q_values=None, save_dir="recordings"):
@@ -125,6 +126,40 @@ def load_params_from_file(default_delta, default_r_target, path="./Code/params.t
         pass
 
     return delta_val, r_target_val
+
+
+
+@torch.no_grad()
+def random_shift(x, pad=2):
+    # x: (B, C, H, W)
+    b, c, h, w = x.shape
+
+    # replicate pad → (B, C, H+2p, W+2p)
+    x = F.pad(x, (pad, pad, pad, pad), mode='constant')
+
+    # Sample random translations
+    eps = (torch.rand(b, 2, device=x.device) * (2*pad + 1) - pad).round().long()
+
+    # Build base grid
+    yy = torch.arange(h, device=x.device).view(1, h, 1).expand(b, h, w)
+    xx = torch.arange(w, device=x.device).view(1, 1, w).expand(b, h, w)
+
+    # Apply shifts
+    yy = yy + eps[:, 0].view(b, 1, 1)
+    xx = xx + eps[:, 1].view(b, 1, 1)
+
+    # Gather
+    yy = yy.clamp(0, h + 2 * pad - 1)
+    xx = xx.clamp(0, w + 2 * pad - 1)
+
+    # Convert (B, H, W) into indexable form
+    yy = yy.unsqueeze(1).expand(b, c, h, w)
+    xx = xx.unsqueeze(1).expand(b, c, h, w)
+
+    return x.gather(2, yy).gather(3, xx)
+
+
+
 
 
 
