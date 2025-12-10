@@ -100,7 +100,7 @@ class Agent:
         keys = ('state', 'action', 'reward_ext', 'reward_int', 'z', 'next_state', 'done')
 
         states, actions, r_ext, r_int, z_idx, next_states, dones = [samples[key] for key in keys]
-        states = random_shift(states); next_states = random_shift(next_states) # to prevent overfitting
+        # states = random_shift(states); next_states = random_shift(next_states) # to prevent overfitting
 
         # Re one-hot encode the z
         z = torch.nn.functional.one_hot(z_idx.long(), num_classes=3).float()
