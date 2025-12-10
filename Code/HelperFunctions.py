@@ -128,48 +128,24 @@ def load_params_from_file(default_delta, default_r_target, path="./Code/params.t
     return delta_val, r_target_val
 
 
-
 @torch.no_grad()
-def random_shift(x, pad=2):
-    # x: (B, C, H, W)
+def random_shift(x, pad=1):
+    if pad == 0:
+        return x
     b, c, h, w = x.shape
-
-    # replicate pad → (B, C, H+2p, W+2p)
     x = F.pad(x, (pad, pad, pad, pad), mode='constant')
+    hp, wp = h + 2 * pad, w + 2 * pad
 
-    # Sample random translations
-    eps = (torch.rand(b, 2, device=x.device) * (2*pad + 1) - pad).round().long()
+    offsets = torch.randint(-pad, pad + 1, size=(b, 2), device=x.device)
 
-    # Build base grid
-    yy = torch.arange(h + 2 * pad, device=x.device).view(1, h + 2 * pad, 1).expand(b, h + 2 * pad, w + 2 * pad)
-    xx = torch.arange(w + 2 * pad, device=x.device).view(1, 1, w + 2 * pad).expand(b, h + 2 * pad, w + 2 * pad)
+    yy = torch.arange(h, device=x.device).view(1, h, 1).expand(b, h, wp)
+    yy = (yy + offsets[:, 0].view(b, 1, 1) + pad).clamp_(0, hp - 1)
+    yy = yy.unsqueeze(1).expand(b, c, h, wp)
+    x = x.gather(2, yy)
 
-    # en daarna croppen we terug naar h × w
-    yy = yy[:, pad:pad + h, pad:pad + w]
-    xx = xx[:, pad:pad + h, pad:pad + w]
-
-    # Apply shifts
-    yy = yy + eps[:, 0].view(b, 1, 1)
-    xx = xx + eps[:, 1].view(b, 1, 1)
-
-    # Gather
-    yy = yy.clamp(0, h + 2 * pad - 1)
-    xx = xx.clamp(0, w + 2 * pad - 1)
-
-    # Convert (B, H, W) into indexable form
-    yy = yy.unsqueeze(1).expand(b, c, h, w)
+    xx = torch.arange(w, device=x.device).view(1, 1, w).expand(b, h, w)
+    xx = (xx + offsets[:, 1].view(b, 1, 1) + pad).clamp_(0, wp - 1)
     xx = xx.unsqueeze(1).expand(b, c, h, w)
+    x = x.gather(3, xx)
 
-    return x.gather(2, yy).gather(3, xx)
-
-
-
-
-
-
-
-
-
-
-
-
+    return x
