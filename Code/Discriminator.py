@@ -104,6 +104,8 @@ class Discriminator:
         pred_z = self.online_network(disc_states) # Pred_z zijn logits
 
         # Calc loss
+        print("disc:", disc_states.shape, "z:", z_idx)
+
         loss = self.loss_fn(pred_z, z_idx.long())
         loss.backward()
         clip_grad_norm_(self.online_network.parameters(), max_norm=1)
