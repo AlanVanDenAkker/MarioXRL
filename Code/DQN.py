@@ -187,9 +187,9 @@ class DiversityDiscriminator(nn.Module):
         return pred_z
 
     def _get_conv_out(self, shape):
-        x = torch.zeros(1, *shape, device=self.device)
-        o = self.conv_layers(x)
+        o = self.conv_layers(torch.zeros(1, *shape))
         return int(np.prod(o.size()))
+
 
     def numel(self):
         return sum(p.numel() for p in self.parameters())
