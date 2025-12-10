@@ -98,7 +98,7 @@ class Discriminator:
         keys = ('z', 'disc_state')
 
         z_idx, disc_states = [samples[key] for key in keys]
-        # disc_states = random_shift(disc_states, pad=1)
+        disc_states = random_shift(disc_states, pad=1)
         disc_states = disc_states.to(torch.float32)
 
         pred_z = self.online_network(disc_states) # Pred_z zijn logits

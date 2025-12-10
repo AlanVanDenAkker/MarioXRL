@@ -141,8 +141,12 @@ def random_shift(x, pad=2):
     eps = (torch.rand(b, 2, device=x.device) * (2*pad + 1) - pad).round().long()
 
     # Build base grid
-    yy = torch.arange(h, device=x.device).view(1, h, 1).expand(b, h, w)
-    xx = torch.arange(w, device=x.device).view(1, 1, w).expand(b, h, w)
+    yy = torch.arange(h + 2 * pad, device=x.device).view(1, h + 2 * pad, 1).expand(b, h + 2 * pad, w + 2 * pad)
+    xx = torch.arange(w + 2 * pad, device=x.device).view(1, 1, w + 2 * pad).expand(b, h + 2 * pad, w + 2 * pad)
+
+    # en daarna croppen we terug naar h × w
+    yy = yy[:, pad:pad + h, pad:pad + w]
+    xx = xx[:, pad:pad + h, pad:pad + w]
 
     # Apply shifts
     yy = yy + eps[:, 0].view(b, 1, 1)
