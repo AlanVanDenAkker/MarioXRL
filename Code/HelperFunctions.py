@@ -106,7 +106,7 @@ class replay_buffer:
 
 def prepare_disc_frame(frame):
     small = cv2.resize(frame, (32, 32), interpolation=cv2.INTER_AREA)
-    small_blur = cv2.GaussianBlur(small, (3, 3), 0.5)
+    small_blur = cv2.GaussianBlur(small, (3, 3), 0.3)
 
     return small_blur[None, ...]
 

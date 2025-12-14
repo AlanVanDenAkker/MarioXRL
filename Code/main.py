@@ -32,7 +32,7 @@ replay_buffer = replay_buffer(len_Z)
 agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_space.n, len_Z=len_Z, rm=replay_buffer)
 discriminator = Discriminator(input_dims=(1, 32, 32), len_Z=len_Z, rm=replay_buffer)
 
-delta = -0.4307 # ln(0.65)
+delta = -1.1
 R_target = 81.6 # 0.8 * BASELINE_REWARD
 delta, R_target = load_params_from_file(delta, R_target)
 

@@ -92,16 +92,16 @@ class DiversityActor(nn.Module):
             nn.Flatten(),
             nn.Linear(conv_out_size, 512),
             nn.ReLU(),
-            nn.Dropout(p=0.15),
+            nn.Dropout(p=0.15)
         )
 
         self.z_layers = nn.Sequential(
-            nn.Linear(len_Z, 512),
-            nn.ReLU(),
+            nn.Linear(len_Z, 32),
+            nn.ReLU()
         )
 
         self.fc = nn.Sequential(
-            nn.Linear(1024, 512),
+            nn.Linear(512 + 32, 512),
             nn.ReLU(),
             nn.Dropout(p=0.15),
             nn.Linear(512, num_actions)
@@ -168,7 +168,7 @@ class DiversityDiscriminator(nn.Module):
         self.fc = nn.Sequential(
             nn.Flatten(),
             nn.Linear(conv_out_size, 256),
-            nn.Dropout(p=0.15),
+            nn.Dropout(p=0.1),
             nn.Linear(256, 128),
             nn.ReLU(),
             nn.Dropout(p=0.1),

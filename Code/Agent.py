@@ -15,12 +15,12 @@ class Agent:
         self.num_actions = num_actions
         self.learn_step_counter = 0
 
-        self.lr0 = 1e-4
+        self.lr0 = 6e-5
         self.H = 1_200_000
         self.gamma = 0.99
         self.epsilon = 1
         self.eps_min = 0.1
-        self.decay = 0.99999975
+        self.decay = 0.9999997
         self.batch_size = 32
         self.sync_network_rate = 10_000
         self.device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
@@ -34,11 +34,11 @@ class Agent:
         self.optimizer = torch.optim.Adam([
             {"params": self.online_network.conv_parameters(),
              "lr": self.lr0 * 0.3,
-             "weight_decay": 1e-5},
+             "weight_decay": 1e-6},
 
             {"params": self.online_network.nonconv_parameters(),
              "lr": self.lr0,
-             "weight_decay": 1e-5},
+             "weight_decay": 1e-6},
         ])
 
         self.scheduler = torch.optim.lr_scheduler.LambdaLR(self.optimizer, lr_lambda=lambda t: max(1e-5 / self.lr0,
@@ -100,7 +100,7 @@ class Agent:
         keys = ('state', 'action', 'reward_ext', 'reward_int', 'z', 'next_state', 'done')
 
         states, actions, r_ext, r_int, z_idx, next_states, dones = [samples[key] for key in keys]
-        states = random_shift(states); next_states = random_shift(next_states) # to prevent overfitting
+        states = random_shift(states, pad=6); next_states = random_shift(next_states, pad=6) # to prevent overfitting
 
         # Re one-hot encode the z
         z = torch.nn.functional.one_hot(z_idx.long(), num_classes=3).float()
