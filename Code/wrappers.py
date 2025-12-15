@@ -40,9 +40,9 @@ def time_limit_schedule(episode_idx):
     """
     Linearly grow the limit from 500 to 5000 steps during the first 10k episodes.
     """
-    min_steps = 2750
+    min_steps = 500
     max_steps = 5000
-    warmup_episodes = 7500
+    warmup_episodes = 10_000
     progress = min(max(episode_idx, 0) / warmup_episodes, 1.0)
     return int(min_steps + progress * (max_steps - min_steps))
 

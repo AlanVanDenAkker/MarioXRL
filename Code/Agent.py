@@ -15,10 +15,10 @@ class Agent:
         self.num_actions = num_actions
         self.learn_step_counter = 0
 
-        self.lr0 = 0.000020
-        self.H = 1_200_000
+        self.lr0 = 6e-5
+        self.H = 1_500_000
         self.gamma = 0.99
-        self.epsilon = 0.564
+        self.epsilon = 1.0
         self.eps_min = 0.1
         self.decay = 0.9999997
         self.batch_size = 32
@@ -100,7 +100,7 @@ class Agent:
         keys = ('state', 'action', 'reward_ext', 'reward_int', 'z', 'next_state', 'done')
 
         states, actions, r_ext, r_int, z_idx, next_states, dones = [samples[key] for key in keys]
-        states = random_shift(states, pad=6); next_states = random_shift(next_states, pad=6) # to prevent overfitting
+        states = random_shift(states, pad=5); next_states = random_shift(next_states, pad=5) # to prevent overfitting
 
         # Re one-hot encode the z
         z = torch.nn.functional.one_hot(z_idx.long(), num_classes=3).float()
@@ -113,7 +113,7 @@ class Agent:
         only_ex = (d == 1) * (r == 0) * 1
         both = (d == 1) * (r == 1) * 1
 
-        r_total = only_in * r_int + only_ex * r_ext + both * (r_ext + r_int)
+        r_total = only_in * r_int + only_ex * r_ext + both * (r_ext + (r_int + 3))
 
         states = states.to(torch.float32)
         next_states = next_states.to(torch.float32)

@@ -34,16 +34,14 @@ env = apply_wrappers(env)
 
 replay_buffer = replay_buffer(len_Z)
 agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_space.n, len_Z=len_Z, rm=replay_buffer)
-agent.load_model('./Networks/Actor/actor_eps_2500.pth')
 discriminator = Discriminator(input_dims=(1, 32, 32), len_Z=len_Z, rm=replay_buffer)
-discriminator.load_model('./Networks/Discriminator/disc_eps_2500.pth')
 
 delta = -1.1
 R_target = 81.6 # 0.8 * BASELINE_REWARD
 delta, R_target = load_params_from_file(delta, R_target)
 
-J_ext_running = np.array([20.203, 11.486,  3.606])
-J_div_running = np.array([-0.54,  -1.084, -1.067])
+J_ext_running = np.array([0., 0., 0.])
+J_div_running = np.array([-3, -3, -3])
 
 mask_d = torch.zeros(size=(1, len_Z)).squeeze(0).to(agent.device)
 mask_r = torch.zeros(size=(1, len_Z)).squeeze(0).to(agent.device)
@@ -52,7 +50,7 @@ print(agent.device)
 print(agent.online_network.device)
 print(discriminator.online_network.device)
 
-eps = 2500
+eps = -1
 
 while eps < nr_eps:
     eps += 1

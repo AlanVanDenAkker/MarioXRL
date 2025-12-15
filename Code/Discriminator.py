@@ -98,8 +98,13 @@ class Discriminator:
         keys = ('z', 'disc_state')
 
         z_idx, disc_states = [samples[key] for key in keys]
-        disc_states = random_shift(disc_states, pad=3)
+        disc_states = random_shift(disc_states, pad=2)
         disc_states = disc_states.to(torch.float32)
+
+        import matplotlib.pyplot as plt
+        frame = disc_states[0][0]
+        plt.imshow(frame.cpu(), cmap='gray')
+        plt.show()
 
 
         pred_z = self.online_network(disc_states) # Pred_z zijn logits
