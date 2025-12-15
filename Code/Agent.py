@@ -76,11 +76,30 @@ class Agent:
             self.target_network.load_state_dict(self.online_network.state_dict())
 
     def save_model(self, path):
-        torch.save(self.online_network.state_dict(), path)
+        checkpoint = {
+            "online_state_dict": self.online_network.state_dict(),
+            "target_state_dict": self.target_network.state_dict(),
+            "optimizer_state_dict": self.optimizer.state_dict(),
+            "scheduler_state_dict": self.scheduler.state_dict(),
+            "epsilon": self.epsilon,
+            "learn_step_counter": self.learn_step_counter,
+        }
+        torch.save(checkpoint, path)
 
     def load_model(self, path):
-        self.online_network.load_state_dict(torch.load(path, map_location=self.device))
-        self.target_network.load_state_dict(torch.load(path, map_location=self.device))
+        checkpoint = torch.load(path, map_location=self.device)
+
+        if isinstance(checkpoint, dict) and "online_state_dict" in checkpoint:
+            self.online_network.load_state_dict(checkpoint["online_state_dict"])
+            self.target_network.load_state_dict(checkpoint["target_state_dict"])
+            self.optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
+            self.scheduler.load_state_dict(checkpoint["scheduler_state_dict"])
+            self.epsilon = checkpoint.get("epsilon", self.epsilon)
+            self.learn_step_counter = checkpoint.get("learn_step_counter", self.learn_step_counter)
+        else:
+            # Backwards compatibility with checkpoints that only stored network weights.
+            self.online_network.load_state_dict(checkpoint)
+            self.target_network.load_state_dict(checkpoint)
 
     def parameter_std(self):
         return torch.cat([p.data.flatten() for p in self.online_network.parameters()]).std().item()

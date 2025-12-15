@@ -13,7 +13,6 @@ from gym_super_mario_bros.actions import COMPLEX_MOVEMENT, RIGHT_ONLY
 
 class Discriminator:
     def __init__(self, input_dims, len_Z, rm):
-        self.learn_step_counter = 0
 
         self.lr0 = 15e-5
         self.batch_size = 60
@@ -77,10 +76,21 @@ class Discriminator:
         return q_z.item()
 
     def save_model(self, path):
-        torch.save(self.online_network.state_dict(), path)
+        checkpoint = {
+            "online_state_dict": self.online_network.state_dict(),
+            "optimizer_state_dict": self.optimizer.state_dict(),
+        }
+        torch.save(checkpoint, path)
 
     def load_model(self, path):
-        self.online_network.load_state_dict(torch.load(path, map_location=self.device))
+        checkpoint = torch.load(path, map_location=self.device)
+
+        if isinstance(checkpoint, dict) and "online_state_dict" in checkpoint:
+            self.online_network.load_state_dict(checkpoint["online_state_dict"])
+            self.optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
+        else:
+            # Backwards compatibility with previous checkpoints that only had weights.
+            self.online_network.load_state_dict(checkpoint)
 
     def parameter_std(self):
         return torch.cat([p.data.flatten() for p in self.online_network.parameters()]).std().item()
@@ -109,6 +119,4 @@ class Discriminator:
         clip_grad_norm_(self.online_network.parameters(), max_norm=1)
 
         self.optimizer.step()
-        self.learn_step_counter += 1
-
 
