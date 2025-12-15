@@ -40,8 +40,8 @@ delta = -1.1
 R_target = 81.6 # 0.8 * BASELINE_REWARD
 delta, R_target = load_params_from_file(delta, R_target)
 
-J_ext_running = np.array([0., 0., 0.])
-J_div_running = np.array([-3, -3, -3])
+J_ext_running = np.array([0., 0., 0.], dtype=np.float32)
+J_div_running = np.array([-3., -3., -3.], dtype=np.float32)
 
 mask_d = torch.zeros(size=(1, len_Z)).squeeze(0).to(agent.device)
 mask_r = torch.zeros(size=(1, len_Z)).squeeze(0).to(agent.device)
