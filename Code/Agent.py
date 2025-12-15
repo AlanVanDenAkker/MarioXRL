@@ -1,12 +1,9 @@
 import torch
 import numpy as np
-from DQN import *
-from HelperFunctions import *
+from DQN import DiversityActor
+from HelperFunctions import random_shift
 
-from tensordict import TensorDict, nn
-from torchrl.data import TensorDictReplayBuffer, LazyMemmapStorage
 from torch.nn.utils import clip_grad_norm_
-from gym_super_mario_bros.actions import COMPLEX_MOVEMENT, RIGHT_ONLY
 
 
 

@@ -1,13 +1,10 @@
-import torch
 import numpy as np
 import math
-from DQN import *
-from HelperFunctions import *
+from DQN import DiversityDiscriminator
+from HelperFunctions import random_shift
 
-from tensordict import TensorDict, nn
-from torchrl.data import TensorDictReplayBuffer, LazyMemmapStorage
+import torch
 from torch.nn.utils import clip_grad_norm_
-from gym_super_mario_bros.actions import COMPLEX_MOVEMENT, RIGHT_ONLY
 
 
 
@@ -36,7 +33,8 @@ class Discriminator:
         observation = torch.tensor(np.array(observation), dtype=torch.float32).unsqueeze(0).to(self.online_network.device)
 
         # Compute probabilities over z
-        pred_z = self.online_network.forward(observation)
+        with torch.no_grad():
+            pred_z = self.online_network.forward(observation)
         pred_z = torch.softmax(pred_z, dim=1)
 
         # What odds did I assign z?

@@ -1,4 +1,3 @@
-import numpy as np
 from gym import Wrapper
 from gym.wrappers import GrayScaleObservation, ResizeObservation, FrameStack, TimeLimit
 

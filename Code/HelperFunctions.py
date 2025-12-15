@@ -1,8 +1,10 @@
 import numpy as np
 import os
 import cv2
+cv2.setNumThreads(0)
+cv2.ocl.setUseOpenCL(False)
 
-from tensordict import TensorDict, nn
+from tensordict import TensorDict
 from torchrl.data import TensorDictReplayBuffer, LazyMemmapStorage
 import torch
 import torch.nn.functional as F
@@ -52,7 +54,11 @@ class replay_buffer:
         self.len_Z = len_Z
         replay_buffer_capacity = 400_000
 
-        storage = LazyMemmapStorage(replay_buffer_capacity)
+        storage = LazyMemmapStorage(
+            replay_buffer_capacity,
+            scratch_dir="/data/I6364558/torchrl_rb",
+        )
+
         self.replay_buffer = TensorDictReplayBuffer(storage=storage)
 
         # Voor stratified sampling
