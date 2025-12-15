@@ -15,10 +15,10 @@ class Agent:
         self.num_actions = num_actions
         self.learn_step_counter = 0
 
-        self.lr0 = 6e-5
+        self.lr0 = 0.000020
         self.H = 1_200_000
         self.gamma = 0.99
-        self.epsilon = 1
+        self.epsilon = 0.564
         self.eps_min = 0.1
         self.decay = 0.9999997
         self.batch_size = 32
