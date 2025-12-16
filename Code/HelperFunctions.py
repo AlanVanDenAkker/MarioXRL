@@ -56,7 +56,7 @@ class replay_buffer:
 
         storage = LazyMemmapStorage(
             replay_buffer_capacity,
-            scratch_dir="/data/I6364558/torchrl_rb",
+            # scratch_dir="/data/I6364558/torchrl_rb",
         )
 
         self.replay_buffer = TensorDictReplayBuffer(storage=storage)
