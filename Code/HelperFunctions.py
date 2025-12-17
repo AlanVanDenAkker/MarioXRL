@@ -155,3 +155,31 @@ def random_shift(x, pad=1):
     x = x.gather(3, xx)
 
     return x
+
+
+def epsilon_schedule(episode: int) -> float:
+
+    # Phase boundaries
+    p1_end = 2000
+    p2_end = 20000
+    p3_end = 30000
+
+    # Phase 1: 0.20 -> 0.12 (early skill consistency)
+    if episode <= p1_end:
+        return 0.20 + (0.12 - 0.20) * (episode / p1_end)
+
+    # Phase 2: 0.12 -> 0.08 (controlled exploration)
+    elif episode <= p2_end:
+        return 0.12 + (0.08 - 0.12) * (
+            (episode - p1_end) / (p2_end - p1_end)
+        )
+
+    # Phase 3: 0.08 -> 0.05 (slow annealing, no jump)
+    elif episode <= p3_end:
+        return 0.08 + (0.05 - 0.08) * (
+            (episode - p2_end) / (p3_end - p2_end)
+        )
+
+    # Phase 4: clamp
+    else:
+        return 0.05

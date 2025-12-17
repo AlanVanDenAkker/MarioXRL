@@ -1,7 +1,7 @@
 import torch
 import numpy as np
 from DQN import DiversityActor
-from HelperFunctions import random_shift
+from HelperFunctions import random_shift, epsilon_schedule
 
 from torch.nn.utils import clip_grad_norm_
 
@@ -16,10 +16,8 @@ class Agent:
         self.H = 1_500_000
         self.gamma = 0.99
         self.epsilon = 1.0
-        self.eps_min = 0.1
-        self.decay = 0.9999997
         self.batch_size = 32
-        self.sync_network_rate = 10_000
+        self.sync_network_rate = 30_000
         self.device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
 
         # Load the actor network
@@ -65,8 +63,9 @@ class Agent:
         full_q_values = q_values.squeeze(0).detach().cpu().numpy()
         return best_action, worst_action, importance, full_q_values
 
-    def decay_epsilon(self):
-        self.epsilon = max(self.epsilon * self.decay, self.eps_min)
+    def set_epsilon(self, eps):
+
+        self.epsilon = epsilon_schedule(eps)
 
     def sync_networks(self):
         if self.learn_step_counter % self.sync_network_rate == 0 and self.learn_step_counter > 0:
@@ -157,5 +156,3 @@ class Agent:
         self.optimizer.step()
         self.scheduler.step()
         self.learn_step_counter += 1
-
-        self.decay_epsilon()

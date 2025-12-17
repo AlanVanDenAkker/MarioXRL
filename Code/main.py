@@ -20,9 +20,8 @@ warnings.filterwarnings("ignore", category=UserWarning)
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 
-
 def main():
-    nr_eps = 40_000
+    nr_eps = 50_000
 
     Z = [0, 1, 2]
     len_Z = len(Z)
@@ -53,6 +52,8 @@ def main():
 
     while eps < nr_eps:
         eps += 1
+
+        agent.set_epsilon(eps)
 
         done = False
         state = env.reset()
@@ -112,7 +113,7 @@ def main():
             agent.optimize_model(mask_d, mask_r)
 
 
-        if eps % 100 == 0:
+        if eps % 1 == 0:
 
             # --- CREATE FOLDERS IF NEEDED ---
             os.makedirs("./Networks/Actor", exist_ok=True)
