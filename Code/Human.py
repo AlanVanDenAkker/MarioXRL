@@ -35,7 +35,7 @@ agent.load_model('./Networks/model_eps_76000.pth')
 agent.epsilon = 0.0
 
 
-stat = env.reset()
+state = env.reset()
 
 # --- LOOP ---
 def map_keys():
