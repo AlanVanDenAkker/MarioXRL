@@ -113,7 +113,7 @@ def main():
             agent.optimize_model(mask_d, mask_r)
 
 
-        if eps % 1 == 0:
+        if eps % 100 == 0:
 
             # --- CREATE FOLDERS IF NEEDED ---
             os.makedirs("./Networks/Actor", exist_ok=True)
