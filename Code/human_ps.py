@@ -15,7 +15,7 @@ action_dict = {i: a for i, a in enumerate(COMPLEX_MOVEMENT)}
 controller = PSMarioController()
 
 # --- ENV SETUP ---
-env = gym_super_mario_bros.make('SuperMarioBros-2-1-v0')
+env = gym_super_mario_bros.make('SuperMarioBros-4-3-v0')
 env = JoypadSpace(env, COMPLEX_MOVEMENT)
 env = apply_wrappers(env)
 
