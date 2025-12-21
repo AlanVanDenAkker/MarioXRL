@@ -3,6 +3,8 @@ import gym_super_mario_bros
 from gym_super_mario_bros.actions import COMPLEX_MOVEMENT
 from Agent import Agent
 from nes_py.wrappers import JoypadSpace
+import csv
+
 from  wrappers import apply_wrappers
 import time
 import numpy as np
@@ -79,33 +81,34 @@ def map_keys():
     else:
         return 0  # NOOP
 
+def save_csv(rows, path):
+    with open(path, "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(['action', 'SI', 'MI'])  # header
+        writer.writerows(rows)
+
 pic = 33
 done = False
 total_reward = 0
 r = []
+
+metadata = []
+frame_nr = 0
+
 while not done:
+    q_values = agent.get_q_values(state)
+
+    frame_nr += 1
     action = map_keys()
 
-    if action == 999:
-        # we want to save the state
-        last_frame = state
-        np.save(f"./recordings/human/state_{pic}.npy", last_frame)
-
-        # 2. Color image for presentation
-        color_frame = env.render(mode="rgb_array")
-        cv2.imwrite(f"./recordings/human/state_{pic}_color.png", cv2.cvtColor(color_frame, cv2.COLOR_RGB2BGR))
-        pic += 1
-        time.sleep(0.3)
-        action = 0
     if action == 998:
         pref_action = agent.choose_action(state)
         pref_action = action_dict[pref_action]
         max_q, min_q, importance, _ = agent.get_state_importance(state)
-        print(f"preferred action: {pref_action}, v(s): {max_q:.3f}, I(s  ): {importance:.3f}")
+        print(f"preferred action: {pref_action}, v(s): {max_q:.3f}, I(s): {importance:.3f}")
         time.sleep(0.3)
         action = 0
-
-
+        continue
 
 
     state, reward, done, info     = env.step(action)
@@ -115,10 +118,17 @@ while not done:
     env.render()
     time.sleep(1/25)
 
+    state_importance = q_values.max().item() - q_values.min().item()
+    mistake_importance = q_values.max().item() - q_values.squeeze(0)[action].item()
+
+    metadata.append((action, state_importance, mistake_importance))
+
     if 'Key.esc' in pressed_keys:
         break
 
 env.close()
-print(f"minR: {min(r):.4f}, meanR: {sum(r)/len(r):.4f}, maxR: {max(r):.4f}")
-print('Your total reward is', total_reward)
-listener.stop()
+
+save_csv(metadata, "./replays/actions_with_info.csv")
+
+
+

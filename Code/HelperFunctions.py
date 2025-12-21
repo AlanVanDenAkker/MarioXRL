@@ -2,6 +2,13 @@ import numpy as np
 import pandas as pd
 import os
 import cv2
+import gym_super_mario_bros
+import matplotlib.pyplot as plt
+from PIL import Image
+from gym_super_mario_bros.actions import COMPLEX_MOVEMENT
+from nes_py.wrappers import JoypadSpace
+from wrappers import apply_wrappers
+import torch
 
 def save_step_data(episode, step, state, color_image, importance, q_values=None, save_dir="recordings"):
     """
@@ -34,3 +41,137 @@ def save_step_data(episode, step, state, color_image, importance, q_values=None,
         "importance": importance,
         "q_values": q_values_serializable
     }
+
+
+def set_env_to_state(actions):
+    # --- ENV SETUP ---
+    env = gym_super_mario_bros.make('SuperMarioBros-1-1-v0')
+    env = JoypadSpace(env, COMPLEX_MOVEMENT)
+    env = apply_wrappers(env)
+
+    state = env.reset()
+
+    done = False
+
+    for action in actions:
+        if action > 20:
+            action = 0
+
+        state, reward, done, info = env.step(action)
+        # env.render()
+        if done:
+            break
+
+    return env, state
+
+def record_human(env, actions, out_path, fps=15, n_steps=None):
+    if n_steps is not None:
+        actions = actions[:n_steps]
+
+    frame = env.render(mode="rgb_array")
+    h, w, _ = frame.shape
+
+    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+    writer = cv2.VideoWriter(out_path, fourcc, fps, (w, h))
+
+    for _ in range(50):
+        frame = env.render(mode="rgb_array")
+        writer.write(cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
+
+    for a in actions:
+        frame = env.render(mode="rgb_array")
+        writer.write(cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
+        env.step(int(a))
+
+    writer.release()
+    env.close()
+
+def record_RL(env, state, agent, out_path, fps=15, n_steps=1e8):
+    frame = env.render(mode="rgb_array")
+    h, w, _ = frame.shape
+
+    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+    writer = cv2.VideoWriter(out_path, fourcc, fps, (w, h))
+
+    for _ in range(50):
+        frame = env.render(mode="rgb_array")
+        writer.write(cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
+
+    for _ in range(int(n_steps)):
+        q_values = agent.get_q_values(state)
+        action = np.argmax(q_values.cpu().detach().numpy())
+
+        frame = env.render(mode="rgb_array")
+        writer.write(cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
+
+        state, _, done, _ = env.step(action)
+        if done:
+            break
+
+    writer.release()
+
+def blur_patch(state, x, y, patch_size=20, k=5):
+    s = state.copy()
+    for f in range(4):
+        # print(y-patch_size/2, y+patch_size/2, x-patch_size/2, x+patch_size/2)
+        patch = s[f, max(int(y-patch_size/2), 0):min(int(y+patch_size/2), 84),
+        max(int(x-patch_size/2), 0):min(int(x+patch_size/2), 84)]
+        blurred = cv2.GaussianBlur(patch, (k, k), sigmaX=5)
+        s[f, max(int(y-patch_size/2), 0):min(int(y+patch_size/2), 84),
+        max(int(x-patch_size/2), 0):min(int(x+patch_size/2), 84)] = blurred
+    return s
+
+
+def get_saliency(q, q_p, a_star):
+    P = torch.softmax(q, dim=0)
+    Pp = torch.softmax(q_p, dim=0)
+    delta_p = abs((P[a_star] - Pp[a_star]).item())
+    other_q = torch.softmax(q[torch.arange(12) != a_star], dim=0)
+    other_q_p = torch.softmax(q_p[torch.arange(12) != a_star], dim=0)
+    KL = torch.nn.functional.kl_div(torch.log(other_q_p), other_q, reduction='sum')
+
+    K = 1 / (1 + KL)
+    S_f = (2 * K * delta_p) / (K + delta_p)
+    return S_f
+
+
+def explain_action(img, agent, a_star=None):
+    observation = img
+
+    # Find original observation and q_values
+    with torch.no_grad():
+        q = agent.get_q_values(observation).squeeze()
+    if a_star is None:
+        a_star = q.argmax().item()
+
+    # Initialize saliency map
+    saliency = np.zeros(shape=(84, 84), dtype=np.float32)
+
+    for x in range(84):
+        for y in range(84):
+            x_img = x * 1;  y_img = y * 1
+
+            # Blur and transform a path
+            perturbed_state = blur_patch(img, patch_size=10, x=x_img, y=y_img, k=7)
+
+            # FInd the new q-values
+            with torch.no_grad():
+                q_p = agent.get_q_values(perturbed_state).squeeze()
+
+            S_f = get_saliency(q, q_p, a_star)
+            saliency[y, x] = S_f
+    saliency = np.array(Image.fromarray(saliency).resize((240, 256), Image.NEAREST))
+
+    return saliency
+
+
+def save_saliency_plot(path, saliency, gameframe):
+
+    plt.figure(figsize=(6, 6))
+    plt.imshow(gameframe, cmap='gray', interpolation='nearest')
+    plt.imshow(saliency, cmap='jet', alpha=0.3, interpolation='nearest')
+    plt.colorbar(label="Importance (0–1)", fraction=0.045)
+    plt.axis('off')
+
+    plt.savefig(path, bbox_inches="tight", pad_inches=0)
+    plt.close()

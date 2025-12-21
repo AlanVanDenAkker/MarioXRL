@@ -15,7 +15,7 @@ action_dict = {i: a for i, a in enumerate(COMPLEX_MOVEMENT)}
 controller = PSMarioController()
 
 # --- ENV SETUP ---
-env = gym_super_mario_bros.make('SuperMarioBros-4-3-v0')
+env = gym_super_mario_bros.make('SuperMarioBros-1-1-v0')
 env = JoypadSpace(env, COMPLEX_MOVEMENT)
 env = apply_wrappers(env)
 
@@ -47,16 +47,8 @@ while True:
         action = controller.get_action()
 
     if action == 999:
-        # we want to save the state
-        last_frame = state
-        np.save(f"./recordings/human/state_{pic}.npy", last_frame)
+        # We want to save the game state here
 
-        # 2. Color image for presentation
-        color_frame = env.render(mode="rgb_array")
-        cv2.imwrite(f"./recordings/human/state_{pic}_color.png", cv2.cvtColor(color_frame, cv2.COLOR_RGB2BGR))
-        pic += 1
-        time.sleep(0.3)
-        action = 0
     if action == 998:
         agent_in_control = True
         agent.epsilon = 0.05
@@ -73,6 +65,4 @@ while True:
         done = False
         state = env.reset()
 
-env.close()
-print(f"minR: {min(r):.4f}, meanR: {sum(r)/len(r):.4f}, maxR: {max(r):.4f}")
-print('Your total reward is', total_reward)
+
