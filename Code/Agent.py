@@ -12,7 +12,7 @@ class Agent:
         self.num_actions = num_actions
         self.learn_step_counter = 0
 
-        self.lr0 = 6e-5
+        self.lr0 = 2e-5
         self.H = 1_500_000
         self.gamma = 0.99
         self.epsilon = 1.0
@@ -35,9 +35,9 @@ class Agent:
              "lr": self.lr0,
              "weight_decay": 1e-6},
         ])
+        self._reset_optimizer_lrs()
 
-        self.scheduler = torch.optim.lr_scheduler.LambdaLR(self.optimizer, lr_lambda=lambda t: max(1e-5 / self.lr0,
-                                                                                                         0.5 ** (t / self.H)))
+
         self.loss_fn = torch.nn.SmoothL1Loss()
 
         # Make a connection to the RM class
@@ -63,9 +63,9 @@ class Agent:
         full_q_values = q_values.squeeze(0).detach().cpu().numpy()
         return best_action, worst_action, importance, full_q_values
 
-    def set_epsilon(self, eps):
+    def set_epsilon(self, eps, z):
 
-        self.epsilon = epsilon_schedule(eps)
+        self.epsilon = epsilon_schedule(eps, z)
 
     def sync_networks(self):
         if self.learn_step_counter % self.sync_network_rate == 0 and self.learn_step_counter > 0:
@@ -76,7 +76,7 @@ class Agent:
             "online_state_dict": self.online_network.state_dict(),
             "target_state_dict": self.target_network.state_dict(),
             "optimizer_state_dict": self.optimizer.state_dict(),
-            "scheduler_state_dict": self.scheduler.state_dict(),
+            # "scheduler_state_dict": self.scheduler.state_dict(),
             "epsilon": self.epsilon,
             "learn_step_counter": self.learn_step_counter,
         }
@@ -89,9 +89,11 @@ class Agent:
             self.online_network.load_state_dict(checkpoint["online_state_dict"])
             self.target_network.load_state_dict(checkpoint["target_state_dict"])
             self.optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
-            self.scheduler.load_state_dict(checkpoint["scheduler_state_dict"])
+            self._reset_optimizer_lrs()
+            # self.scheduler.load_state_dict(checkpoint["scheduler_state_dict"])
             self.epsilon = checkpoint.get("epsilon", self.epsilon)
             self.learn_step_counter = checkpoint.get("learn_step_counter", self.learn_step_counter)
+
         else:
             # Backwards compatibility with checkpoints that only stored network weights.
             self.online_network.load_state_dict(checkpoint)
@@ -99,6 +101,14 @@ class Agent:
 
     def parameter_std(self):
         return torch.cat([p.data.flatten() for p in self.online_network.parameters()]).std().item()
+
+    def _reset_optimizer_lrs(self):
+        """Ensure optimizer param groups follow the latest lr0 setting."""
+        if not self.optimizer.param_groups:
+            return
+        self.optimizer.param_groups[0]["lr"] = self.lr0 * 0.3
+        if len(self.optimizer.param_groups) > 1:
+            self.optimizer.param_groups[1]["lr"] = self.lr0
 
     def optimize_model(self, mask_d, mask_r):
         self.online_network.train()
@@ -154,5 +164,5 @@ class Agent:
         clip_grad_norm_(self.online_network.parameters(), max_norm=1.0)
 
         self.optimizer.step()
-        self.scheduler.step()
+        # self.scheduler.step()
         self.learn_step_counter += 1

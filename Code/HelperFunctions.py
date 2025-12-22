@@ -56,7 +56,7 @@ class replay_buffer:
 
         storage = LazyMemmapStorage(
             replay_buffer_capacity,
-            scratch_dir="/data/I6364558/torchrl_rb",
+            # scratch_dir="/data/I6364558/torchrl_rb",
         )
 
         self.replay_buffer = TensorDictReplayBuffer(storage=storage)
@@ -157,29 +157,40 @@ def random_shift(x, pad=1):
     return x
 
 
-def epsilon_schedule(episode: int) -> float:
+def run_eps_zero(env, agent, z, state):
+    agent.epsilon = 0.0
 
-    # Phase boundaries
-    p1_end = 2000
-    p2_end = 20000
-    p3_end = 30000
+    done = False
+    steps = 0
+    while not done:
+        action = agent.choose_action(state, z)
+        state, _, done, _ = env.step(action)
+        steps += 1
 
-    # Phase 1: 0.20 -> 0.12 (early skill consistency)
-    if episode <= p1_end:
-        return 0.20 + (0.12 - 0.20) * (episode / p1_end)
+    return steps
 
-    # Phase 2: 0.12 -> 0.08 (controlled exploration)
-    elif episode <= p2_end:
-        return 0.12 + (0.08 - 0.12) * (
-            (episode - p1_end) / (p2_end - p1_end)
-        )
+def epsilon_schedule(ep, z):
 
-    # Phase 3: 0.08 -> 0.05 (slow annealing, no jump)
-    elif episode <= p3_end:
-        return 0.08 + (0.05 - 0.08) * (
-            (episode - p2_end) / (p3_end - p2_end)
-        )
+    # skill 1
+    if z == 1:
+        if ep < 18000:
+            return 0.084
+        if ep <= 22000:
+            return 0.08 + 0.02 * (ep - 18000) / 4000
+        if ep <= 26000:
+            return 0.10 - 0.03 * (ep - 22000) / 4000
+        if ep <= 40_000:
+            return 0.07 - 0.02 * (ep - 26000) / (40000 - 26000)
+        return 0.05
 
-    # Phase 4: clamp
+    # skill 0 & 2
     else:
+        if ep < 18000:
+            return 0.084
+        if ep <= 21000:
+            return 0.10
+        if ep <= 26000:
+            return 0.10 - 0.02 * (ep - 21000) / 5000
+        if ep <= 40000:
+            return 0.08 - 0.03 * (ep - 26000) / (40000 - 26000)
         return 0.05
