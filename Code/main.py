@@ -37,6 +37,8 @@ def main():
     discriminator.load_model('./Networks/Discriminator/disc_eps_18000.pt')
 
     delta = -0.4307
+    delta_on = delta + 0.03  # bv -0.40
+    delta_off = delta - 0.03  # bv -0.46
     R_target = 81.6 # 0.8 * BASELINE_REWARD
     delta, R_target = load_params_from_file(delta, R_target)
 
@@ -50,7 +52,7 @@ def main():
     print(agent.online_network.device)
     print(discriminator.online_network.device)
 
-    eps = 18_000
+    eps = 18_000 - 1
 
     while eps < nr_eps:
         eps += 1
@@ -66,7 +68,7 @@ def main():
 
         agent.set_epsilon(eps, z_idx)
 
-        if eps % 500 == 0:
+        if eps % 150 == 0:
             late_explore = True
             was_late_explore = True
             nr_steps = run_eps_zero(env, agent, z, state)
@@ -81,6 +83,7 @@ def main():
         steps = 0
 
         while not done:
+            print(agent.epsilon)
 
             action = agent.choose_action(state, z)
 
@@ -117,9 +120,9 @@ def main():
         # See if we changed the learning params
         delta, R_target = load_params_from_file(delta, R_target)
 
-        if J_div_running[z_idx] >= delta:
+        if mask_d[z_idx] == 0 and J_div_running[z_idx] >= delta_on:
             mask_d[z_idx] = 1
-        else:
+        elif mask_d[z_idx] == 1 and J_div_running[z_idx] <= delta_off:
             mask_d[z_idx] = 0
 
         if J_ext_running[z_idx] >= R_target:
