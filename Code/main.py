@@ -83,7 +83,6 @@ def main():
         steps = 0
 
         while not done:
-            print(agent.epsilon)
 
             action = agent.choose_action(state, z)
 
