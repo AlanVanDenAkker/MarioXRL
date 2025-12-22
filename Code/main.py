@@ -52,7 +52,7 @@ def main():
     print(agent.online_network.device)
     print(discriminator.online_network.device)
 
-    eps = 18_000 - 1
+    eps = 18_000
 
     while eps < nr_eps:
         eps += 1
