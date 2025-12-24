@@ -1,5 +1,5 @@
 import random
-from HelperFunctions import prepare_disc_frame, load_params_from_file, get_timelimit, run_eps_zero, epsilon_schedule
+from HelperFunctions import prepare_disc_frame, run_eps_zero, EpsScheduler, SkillCollapseMonitor
 from HelperFunctions import replay_buffer as ReplayBuffer
 import time
 
@@ -31,28 +31,30 @@ def main():
     env = apply_wrappers(env)
 
     replay_buffer = ReplayBuffer(len_Z)
+    collapse_monitor = SkillCollapseMonitor()
     agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_space.n, len_Z=len_Z, rm=replay_buffer)
-    agent.load_model('./Networks/Actor/agent_eps_18000.pt')
     discriminator = Discriminator(input_dims=(1, 32, 32), len_Z=len_Z, rm=replay_buffer)
-    discriminator.load_model('./Networks/Discriminator/disc_eps_18000.pt')
 
     delta = -0.4307
     delta_on = delta + 0.03  # bv -0.40
     delta_off = delta - 0.03  # bv -0.46
     R_target = 81.6 # 0.8 * BASELINE_REWARD
-    delta, R_target = load_params_from_file(delta, R_target)
 
-    J_ext_running = np.array([1.315, 24.371, -0.111], dtype=np.float32)
-    J_div_running = np.array([-0.346, -0.13,  -0.436], dtype=np.float32)
+    J_ext_running = np.array([0., 0., 0.], dtype=np.float32)
+    J_div_running = np.array([-3., -3., -3.], dtype=np.float32)
 
     mask_d = torch.zeros(size=(1, len_Z)).squeeze(0).to(agent.device)
     mask_r = torch.zeros(size=(1, len_Z)).squeeze(0).to(agent.device)
+
+    sched = EpsScheduler()
+    last_ext = [None, None, None]
+    epsilons = [0.2, 0.2, 0.2]
 
     print(agent.device)
     print(agent.online_network.device)
     print(discriminator.online_network.device)
 
-    eps = 18_000
+    eps = -1
 
     while eps < nr_eps:
         eps += 1
@@ -66,19 +68,22 @@ def main():
         z = torch.nn.functional.one_hot(z.long(), num_classes=len_Z).float()
         z_idx = z.argmax().item()
 
-        agent.set_epsilon(eps, z_idx)
 
-        if eps % 150 == 0:
+        if (eps % 150 == 0) and (epsilons[z_idx] < 0.08): # We can do late explorations to avoid local optima
             late_explore = True
-            was_late_explore = True
+            was_special_eps = True
             nr_steps = run_eps_zero(env, agent, z, state)
             state = env.reset()
             threshold = int(0.8 * nr_steps)
-            agent.epsilon = 0.0
+            epsilon = 0.0
         else:
             late_explore = False
-            was_late_explore = False
+            was_special_eps = False
             threshold = 0
+            epsilon = sched.get_epsilon(eps, z_idx, last_ext[z_idx])
+            epsilons[z_idx] = epsilon # Update the epsilon we return
+
+        agent.set_epsilon(epsilon)
 
         steps = 0
 
@@ -106,23 +111,25 @@ def main():
 
             if late_explore and (steps > threshold):
                 late_explore = False
-                agent.epsilon = 0.15
+                agent.set_epsilon(0.15)
 
             # env.render()
             # time.sleep(1/25)
 
-        if (steps > 0) and (not was_late_explore):
+        if (steps > 0) and (not was_special_eps):
             # If the rare occasion of mario directly crashing, we don't want div by zero
             J_ext_running[z_idx] = 0.95 * J_ext_running[z_idx] + 0.05 * r_ex_episode_sum
             J_div_running[z_idx] = 0.95 * J_div_running[z_idx] + 0.05 * (r_in_episode_sum / steps)
-
-        # See if we changed the learning params
-        delta, R_target = load_params_from_file(delta, R_target)
 
         if mask_d[z_idx] == 0 and J_div_running[z_idx] >= delta_on:
             mask_d[z_idx] = 1
         elif mask_d[z_idx] == 1 and J_div_running[z_idx] <= delta_off:
             mask_d[z_idx] = 0
+
+        if (mask_d[z_idx] == 1) and (not was_special_eps):
+            last_ext[z_idx] = r_ex_episode_sum
+        else:
+            last_ext[z_idx] = None
 
         if J_ext_running[z_idx] >= R_target:
             mask_r[z_idx] = 1
@@ -146,7 +153,7 @@ def main():
             discriminator.save_model(f'./Networks/Discriminator/disc_eps_{eps}.pt')
 
             # --- COLLECT STATS ---
-            epsilons = [round(epsilon_schedule(eps, zz), 3) for zz in range(0, 3)]
+            epsilons_save = [round(epsilons[z], 3) for z in range(0, 3)]
             actor_std = agent.parameter_std()
             disc_std  = discriminator.parameter_std()
 
@@ -159,20 +166,29 @@ def main():
             mask_d_list = [int(v) for v in mask_d]
             mask_r_list = [int(v) for v in mask_r]
 
-            time_limit = get_timelimit(env)
+            # We will also try to detect if there is a skill collapse
+            skill_dist = replay_buffer.skill_percentages()
+            collapsed, dom_skill = collapse_monitor.update(skill_dist)
+            if collapsed:
+                discriminator.freeze()
+                for z in range(3):
+                    if z != dom_skill:
+                        sched.boost_skill(eps, z)
+
+
 
             # --- WRITE INFO ---
             with open("./Networks/info.txt", "a") as f:
                 f.write(
                     f"eps: {eps}, \n"
-                    f"epsilons: {epsilons}, \n"
+                    f"epsilons: {epsilons_save}, \n"
                     f"actor_std: {actor_std:.4f}, disc_std: {disc_std:.4f}, \n"
                     f"actor_lr: {actor_lr:.6f}, \n"
                     f"J_div: {[round(v, 3) for v in J_div_list]}, \n"
                     f"J_ext: {[round(v, 3) for v in J_ext_list]}, \n"
                     f"mask_d: {mask_d_list}, \n"
-                    f"mask_r: {mask_r_list}\n"
-                    f"time_limit: {time_limit}, \n"
+                    f"mask_r: {mask_r_list}, \n"
+                    f"skill_dist: {skill_dist}\n"
                     "\n"
                 )
 
@@ -188,4 +204,3 @@ if __name__ == "__main__":
     import multiprocessing as mp
     mp.set_start_method("spawn", force=True)
     main()
-

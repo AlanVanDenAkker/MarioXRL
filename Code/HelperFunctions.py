@@ -109,29 +109,23 @@ class replay_buffer:
 
         return self.replay_buffer._storage[total_indices]
 
+    def skill_percentages(self):
+        total = sum(len(v) for v in self.indices_by_z.values())
+
+        if total == 0:
+            return {z: 0.0 for z in self.indices_by_z}
+
+        return {
+            z: round(len(self.indices_by_z[z]) / total, 3)
+            for z in self.indices_by_z
+        }
+
 
 def prepare_disc_frame(frame):
     small = cv2.resize(frame, (32, 32), interpolation=cv2.INTER_AREA)
     small_blur = cv2.GaussianBlur(small, (3, 3), 0.2)
 
     return small_blur[None, ...]
-
-
-def load_params_from_file(default_delta, default_r_target, path="./Code/params.txt"):
-    delta_val = default_delta
-    r_target_val = default_r_target
-
-    try:
-        with open(path, "r") as f:
-            for line in f:
-                if line.startswith("delta"):
-                    delta_val = float(line.split("=")[1])
-                elif line.startswith("R_target"):
-                    r_target_val = float(line.split("=")[1])
-    except:
-        pass
-
-    return delta_val, r_target_val
 
 
 @torch.no_grad()
@@ -158,7 +152,7 @@ def random_shift(x, pad=1):
 
 
 def run_eps_zero(env, agent, z, state):
-    agent.epsilon = 0.0
+    agent.set_epsilon(0.0)
 
     done = False
     steps = 0
@@ -169,28 +163,95 @@ def run_eps_zero(env, agent, z, state):
 
     return steps
 
-def epsilon_schedule(ep, z):
+class EpsScheduler:
+    def __init__(self):
+        # per skill (z = 0,1,2)
+        self.last_improve = [0, 0, 0]
+        self.bump_end = [0, 0, 0]
 
-    # skill 1
-    if z == 1:
-        if ep < 18000:
-            return 0.084
-        if ep <= 22000:
-            return 0.08 + 0.02 * (ep - 18000) / 4000
-        if ep <= 26000:
-            return 0.10 - 0.03 * (ep - 22000) / 4000
-        if ep <= 40_000:
-            return 0.07 - 0.02 * (ep - 26000) / (40000 - 26000)
+        # rolling window per skill
+        self.recent_ext = [[], [], []]
+        self.window = 2000
+
+        self.manual_bump_end = [0, 0, 0]
+
+    def _base_eps(self, ep):
+        if ep < 2000:
+            return 0.20 - 0.08 * ep / 2000
+        if ep < 20000:
+            return 0.12 - 0.04 * (ep - 2000) / 18000
+        if ep < 30000:
+            return 0.08 - 0.03 * (ep - 20000) / 10000
         return 0.05
 
-    # skill 0 & 2
-    else:
-        if ep < 18000:
-            return 0.084
-        if ep <= 21000:
-            return 0.10
-        if ep <= 26000:
-            return 0.10 - 0.02 * (ep - 21000) / 5000
-        if ep <= 40000:
-            return 0.08 - 0.03 * (ep - 26000) / (40000 - 26000)
-        return 0.05
+    def get_epsilon(self, ep, z, last_ext=None):
+        base = self._base_eps(ep)
+
+        # update recente extrinsic reward
+        if last_ext is not None:
+            buf = self.recent_ext[z]
+            buf.append(last_ext)
+            if len(buf) > self.window:
+                buf.pop(0)
+
+            if last_ext >= max(buf):
+                self.last_improve[z] = ep
+
+        # stagnatie bump
+        if (
+            ep - self.last_improve[z] >= 1000
+            and base <= 0.08
+            and ep >= self.bump_end[z]
+        ):
+            self.bump_end[z] = ep + 500
+
+        eps = base
+
+        # stagnatie epsilon
+        if ep < self.bump_end[z]:
+            eps = min(eps + 0.05, 0.15)
+
+        if ep < self.manual_bump_end[z]:
+            eps = min(eps + 0.03, 0.15)
+
+        return eps
+
+    def boost_skill(self, ep, z, duration=300):
+        """
+        Give skill z a small temporary epsilon boost.
+        Intended for collapse recovery.
+        """
+        self.manual_bump_end[z] = max(
+            self.manual_bump_end[z],
+            ep + duration
+        )
+
+
+class SkillCollapseMonitor:
+    def __init__(self, collapse_th=0.80, patience=3):
+        self.collapse_th = collapse_th
+        self.patience = patience
+        self.ratio_history = []
+        self.skill_history = []
+
+    def update(self, ratios: dict):
+        dom_skill = max(ratios, key=ratios.get)
+        max_ratio = ratios[dom_skill]
+
+        self.ratio_history.append(max_ratio)
+        self.skill_history.append(dom_skill)
+
+        if len(self.ratio_history) > self.patience:
+            self.ratio_history.pop(0)
+            self.skill_history.pop(0)
+
+        collapsed = (
+            len(self.ratio_history) == self.patience
+            and all(r > self.collapse_th for r in self.ratio_history)
+            and all(s == self.skill_history[0] for s in self.skill_history)
+        )
+
+        return collapsed, dom_skill
+
+
+

@@ -11,8 +11,8 @@ from torch.nn.utils import clip_grad_norm_
 class Discriminator:
     def __init__(self, input_dims, len_Z, rm):
 
-        self.lr0 = 15e-5
-        self.batch_size = 60
+        self.lr0 = 1e-5
+        self.batch_size = 30
         self.device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
 
         # load the discriminator network
@@ -23,6 +23,9 @@ class Discriminator:
         self.loss_fn = torch.nn.CrossEntropyLoss()
 
         self.replay_buffer = rm
+
+        self.is_frozen = False
+        self.freeze_steps = 0
 
 
     def intrinsic_reward(self, observation, z_idx):
@@ -93,7 +96,18 @@ class Discriminator:
     def parameter_std(self):
         return torch.cat([p.data.flatten() for p in self.online_network.parameters()]).std().item()
 
+    def freeze(self):
+        self.is_frozen = True
+        self.freeze_steps = 0
+
     def optimize_model(self):
+        if self.is_frozen:
+            self.freeze_steps += 1
+            if self.freeze_steps > 2000:
+                self.freeze_steps = 0
+                self.is_frozen = False
+            return
+
         self.online_network.train()
         if len(self.replay_buffer) < self.batch_size:
             return
