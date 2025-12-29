@@ -4,6 +4,7 @@ from gym_super_mario_bros.actions import COMPLEX_MOVEMENT
 from Agent import Agent
 from nes_py.wrappers import JoypadSpace
 import csv
+import torch
 
 from  wrappers import apply_wrappers
 import time
@@ -52,11 +53,7 @@ def map_keys():
     NN = 'Key.cmd_r' in pressed_keys
 
     # --- combinaties ---
-    if picture:
-        return 999
-    if NN:
-        return 998
-    elif right and jump and run:
+    if right and jump and run:
         return 4  # right + A + B
     elif right and jump:
         return 2  # right + A
@@ -84,32 +81,22 @@ def map_keys():
 def save_csv(rows, path):
     with open(path, "w", newline="") as f:
         writer = csv.writer(f)
-        writer.writerow(['action', 'SI', 'MI'])  # header
+        writer.writerow(['step', 'action', 'best_action', 'reward', 'SI', 'MI', 'AG', 'q_values'])  # header
         writer.writerows(rows)
 
-pic = 33
 done = False
 total_reward = 0
 r = []
 
 metadata = []
 frame_nr = 0
+step = 0
 
 while not done:
     q_values = agent.get_q_values(state)
 
     frame_nr += 1
     action = map_keys()
-
-    if action == 998:
-        pref_action = agent.choose_action(state)
-        pref_action = action_dict[pref_action]
-        max_q, min_q, importance, _ = agent.get_state_importance(state)
-        print(f"preferred action: {pref_action}, v(s): {max_q:.3f}, I(s): {importance:.3f}")
-        time.sleep(0.3)
-        action = 0
-        continue
-
 
     state, reward, done, info     = env.step(action)
     reward /= 30
@@ -121,7 +108,15 @@ while not done:
     state_importance = q_values.max().item() - q_values.min().item()
     mistake_importance = q_values.max().item() - q_values.squeeze(0)[action].item()
 
-    metadata.append((action, state_importance, mistake_importance))
+    best_action = q_values.argmax().item()
+    q_values_excl_best = torch.cat((q_values[:, :best_action], q_values[:, best_action+1:]), dim=1)
+    action_gap = q_values.max().item() - q_values_excl_best.max().item()
+
+    q_list = q_values[0].detach().cpu().tolist()
+    q_list = [round(q, 3) for q in q_list]
+    metadata.append((step, action, best_action, reward, state_importance, mistake_importance, action_gap, q_list))
+
+    step += 1
 
     if 'Key.esc' in pressed_keys:
         break
