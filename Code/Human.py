@@ -35,7 +35,7 @@ env.unwrapped.viewer._window.set_size(550, 500)
 
 agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_space.n)
 agent.load_model('./Networks/model_eps_76000.pth')
-agent.epsilon = 0.0
+agent.epsilon = 0.15
 
 
 state = env.reset()
@@ -81,7 +81,7 @@ def map_keys():
 def save_csv(rows, path):
     with open(path, "w", newline="") as f:
         writer = csv.writer(f)
-        writer.writerow(['step', 'action', 'best_action', 'reward', 'SI', 'MI', 'AG', 'q_values'])  # header
+        writer.writerow(['step', 'action', 'reward', 'q_values'])  # header
         writer.writerows(rows)
 
 done = False
@@ -96,7 +96,17 @@ while not done:
     q_values = agent.get_q_values(state)
 
     frame_nr += 1
-    action = map_keys()
+    # action = map_keys()
+    action = agent.choose_action(state)
+
+    # if action == 3:
+    #     action = 1
+    # # elif action == 4:
+    # #     action = 2
+    # elif action == 8:
+    #     action = 6
+    # # elif action == 9:
+    # #     actipn =7
 
     state, reward, done, info     = env.step(action)
     reward /= 30
@@ -105,16 +115,11 @@ while not done:
     env.render()
     time.sleep(1/25)
 
-    state_importance = q_values.max().item() - q_values.min().item()
-    mistake_importance = q_values.max().item() - q_values.squeeze(0)[action].item()
-
-    best_action = q_values.argmax().item()
-    q_values_excl_best = torch.cat((q_values[:, :best_action], q_values[:, best_action+1:]), dim=1)
-    action_gap = q_values.max().item() - q_values_excl_best.max().item()
 
     q_list = q_values[0].detach().cpu().tolist()
     q_list = [round(q, 3) for q in q_list]
-    metadata.append((step, action, best_action, reward, state_importance, mistake_importance, action_gap, q_list))
+
+    metadata.append((step, action, reward, q_list))
 
     step += 1
 
