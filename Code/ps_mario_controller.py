@@ -42,35 +42,22 @@ class PSMarioController:
 
             x = self.joy.get_axis(0)   # left stick x
             jump = self.joy.get_button(0)     # X
-            run  = self.joy.get_axis(5)     # R1
             down = self.joy.get_axis(1) > 0.5
-            up   = self.joy.get_axis(1) < -0.5
             cheat_button_1 = self.joy.get_button(4)
             cheat_button_2 = self.joy.get_button(6)
             cheat_button_3 = self.joy.get_button(10)
-
-            if (x > 0.5) and jump and (run > 0.5):
-                return 4
-            elif x > 0.5 and jump:
+            if x > 0.5 and jump:
                 return 2
-            elif (x > 0.5) and (run > 0.5):
-                return 3
             elif x > 0.5:
                 return 1
-            elif (x < -0.5) and jump and (run > 0.5):
-                return 9
             elif x < -0.5 and jump:
-                return 7
-            elif (x < -0.5) and (run > 0.5):
-                return 8
+                return 4
             elif x < -0.5:
-                return 6
+                return 3
             elif jump:
                 return 5
             elif down:
-                return 10
-            elif up:
-                return 11
+                return 6
             elif cheat_button_1 and cheat_button_2 and cheat_button_3:
                 return 998
             else:

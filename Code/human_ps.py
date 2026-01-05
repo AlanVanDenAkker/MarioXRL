@@ -1,24 +1,28 @@
 from ps_mario_controller import PSMarioController
 from pynput import keyboard
 import gym_super_mario_bros
-from gym_super_mario_bros.actions import COMPLEX_MOVEMENT
 from Agent import Agent
 from nes_py.wrappers import JoypadSpace
 from  wrappers import apply_wrappers
 import torch
 import csv
 import time
-import numpy as np
-import cv2
-import random
-action_dict = {i: a for i, a in enumerate(COMPLEX_MOVEMENT)}
+NO_RUN_MOVEMENT = [
+    ["NOOP"],
+    ["right"],
+    ["right", "A"],
+    ["left"],
+    ["left", "A"],
+    ["A"],
+    ['down']
+]
 
 
 controller = PSMarioController()
 
 # --- ENV SETUP ---
 env = gym_super_mario_bros.make('SuperMarioBros-1-1-v0')
-env = JoypadSpace(env, COMPLEX_MOVEMENT)
+env = JoypadSpace(env, NO_RUN_MOVEMENT)
 env = apply_wrappers(env)
 
 env.render()
@@ -28,10 +32,6 @@ window.set_location(400, 200)
 
 # env.unwrapped.viewer._window.set_size(550, 500)
 # window.set_location(200, 600)
-
-agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_space.n)
-agent.load_model('./Networks/model_eps_76000.pth')
-agent.epsilon = 0.0
 
 def save_csv(rows, path):
     with open(path, "w", newline="") as f:
@@ -52,37 +52,42 @@ metadata = []
 step = 0
 
 while True:
-    if agent_in_control:
-        action = agent.choose_action(state)
-    else:
-        action = controller.get_action()
+    # if agent_in_control:
+    #     action = agent.choose_action(state)
+    # else:
+    #     action = controller.get_action()
 
-    if action == 998:
-        agent_in_control = True
-        agent.epsilon = 0.05
-        print("Agent control enabled; continuing episode automatically.")
-        action = agent.choose_action(state)
+    action = controller.get_action()
 
-    q_values = agent.get_q_values(state)
+    # if action == 998:
+    #     agent_in_control = True
+    #     agent.epsilon = 0.05
+    #     print("Agent control enabled; continuing episode automatically.")
+    #     action = agent.choose_action(state)
+    #
+    # q_values = agent.get_q_values(state)
 
     state, reward, done, info = env.step(action)
-    reward /= 30
+    # reward /= 30
+
+    flag_reached = info.get("flag_get", False)
+    died = done and not flag_reached and not info.get("TimeLimit.truncated", False)
+
+
     r.append(reward)
     total_reward += reward
     env.render()
     time.sleep(1 / 25)
 
-    q_list = q_values[0].detach().cpu().tolist()
-    q_list = [round(q, 5) for q in q_list]
-
     metadata.append(
-        (step, action, reward, q_list))
+        (step, action, reward))
 
     step += 1
 
     if done:
-        done = False
-        env.reset()
+        break
+        # done = False
+        # env.reset()
 
 env.close()
 

@@ -1,14 +1,31 @@
 import numpy as np
 import pandas as pd
+import random
 import os
 import cv2
 import gym_super_mario_bros
 import matplotlib.pyplot as plt
 from PIL import Image
-from gym_super_mario_bros.actions import COMPLEX_MOVEMENT
+
+import torch.nn.functional as F
 from nes_py.wrappers import JoypadSpace
 from wrappers import apply_wrappers
 import torch
+
+NO_RUN_MOVEMENT = [
+    ["NOOP"],
+    ["right"],
+    ["right", "A"],
+    ["left"],
+    ["left", "A"],
+    ["A"],
+    ['down']
+]
+
+pipes = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 5, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 6, 6, 6]
+high_ground1 = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 3, 3, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 4, 4, 4, 4, 4, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+high_ground2 = [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 5, 5, 2, 2, 2, 2, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 5, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 4, 5, 5, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 3, 3, 3, 3]
+big_mario = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 
 def save_step_data(episode, step, state, color_image, importance, q_values=None, save_dir="recordings"):
     """
@@ -42,11 +59,44 @@ def save_step_data(episode, step, state, color_image, importance, q_values=None,
         "q_values": q_values_serializable
     }
 
+def init_env(env):
+    state = env.reset()
+    actions = []
+
+    rd_nr = random.random()
+
+    if rd_nr < 0.05:
+        actions = pipes
+    elif (rd_nr > 0.05) and (rd_nr < 0.08):
+        actions = high_ground1
+    elif (rd_nr > 0.08) and (rd_nr < 0.11):
+        actions = high_ground2
+    elif (rd_nr > 0.11) and (rd_nr < 0.16):
+        actions = big_mario
+
+    if rd_nr >= 0.16:
+        special = False
+    else:
+        special = True
+
+    for action in actions:
+        if action > 20:
+            action = 0
+
+        state, reward, done, info = env.step(action)
+        # env.render()
+        if done:
+            break
+
+    return env, state, special
+
+
+
 
 def set_env_to_state(actions):
     # --- ENV SETUP ---
     env = gym_super_mario_bros.make('SuperMarioBros-1-1-v0')
-    env = JoypadSpace(env, COMPLEX_MOVEMENT)
+    env = JoypadSpace(env, NO_RUN_MOVEMENT)
     env = apply_wrappers(env)
 
     state = env.reset()
@@ -111,15 +161,21 @@ def record_RL(env, state, agent, out_path, fps=15, n_steps=1e8):
     writer.release()
 
 def blur_patch(state, x, y, patch_size=20, k=5):
-    s = state.copy()
-    for f in range(4):
-        # print(y-patch_size/2, y+patch_size/2, x-patch_size/2, x+patch_size/2)
-        patch = s[f, max(int(y-patch_size/2), 0):min(int(y+patch_size/2), 84),
-        max(int(x-patch_size/2), 0):min(int(x+patch_size/2), 84)]
-        blurred = cv2.GaussianBlur(patch, (k, k), sigmaX=5)
-        s[f, max(int(y-patch_size/2), 0):min(int(y+patch_size/2), 84),
-        max(int(x-patch_size/2), 0):min(int(x+patch_size/2), 84)] = blurred
+    # state: torch.Tensor (C,H,W)
+    s = state.clone()
+
+    y0 = max(int(y - patch_size // 2), 0)
+    y1 = min(int(y + patch_size // 2), s.shape[-2])
+    x0 = max(int(x - patch_size // 2), 0)
+    x1 = min(int(x + patch_size // 2), s.shape[-1])
+
+    for f in range(s.shape[0]):
+        patch = s[f, y0:y1, x0:x1].cpu().numpy()
+        patch = cv2.GaussianBlur(patch, (k, k), sigmaX=3)
+        s[f, y0:y1, x0:x1] = torch.from_numpy(patch).to(s.device)
+
     return s
+
 
 
 def get_saliency(q, q_p, a_star):
@@ -175,3 +231,26 @@ def save_saliency_plot(path, saliency, gameframe):
 
     plt.savefig(path, bbox_inches="tight", pad_inches=0)
     plt.close()
+
+
+@torch.no_grad()
+def random_shift(x, pad=5):
+    if pad == 0:
+        return x
+    b, c, h, w = x.shape
+    x = F.pad(x, (pad, pad, pad, pad), mode='constant')
+    hp, wp = h + 2 * pad, w + 2 * pad
+
+    offsets = torch.randint(-pad, pad + 1, size=(b, 2), device=x.device)
+
+    yy = torch.arange(h, device=x.device).view(1, h, 1).expand(b, h, wp)
+    yy = (yy + offsets[:, 0].view(b, 1, 1) + pad).clamp_(0, hp - 1)
+    yy = yy.unsqueeze(1).expand(b, c, h, wp)
+    x = x.gather(2, yy)
+
+    xx = torch.arange(w, device=x.device).view(1, 1, w).expand(b, h, w)
+    xx = (xx + offsets[:, 1].view(b, 1, 1) + pad).clamp_(0, wp - 1)
+    xx = xx.unsqueeze(1).expand(b, c, h, w)
+    x = x.gather(3, xx)
+
+    return x
