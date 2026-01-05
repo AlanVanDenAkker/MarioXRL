@@ -51,7 +51,7 @@ r = []
 metadata = []
 step = 0
 
-while not done:
+while True:
     if agent_in_control:
         action = agent.choose_action(state)
     else:
@@ -79,6 +79,10 @@ while not done:
         (step, action, reward, q_list))
 
     step += 1
+
+    if done:
+        done = False
+        env.reset()
 
 env.close()
 
