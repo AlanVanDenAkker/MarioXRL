@@ -2,7 +2,7 @@ from collections import deque
 
 import gym_super_mario_bros
 
-from Code.HelperFunctions import init_env
+from HelperFunctions import init_env
 
 NO_RUN_MOVEMENT = [
     ["NOOP"],
