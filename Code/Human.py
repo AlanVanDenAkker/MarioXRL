@@ -3,6 +3,9 @@ import gym_super_mario_bros
 from gym_super_mario_bros.actions import COMPLEX_MOVEMENT
 from Agent import Agent
 from nes_py.wrappers import JoypadSpace
+import csv
+import torch
+
 from  wrappers import apply_wrappers
 import time
 import numpy as np
@@ -32,10 +35,10 @@ env.unwrapped.viewer._window.set_size(550, 500)
 
 agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_space.n)
 agent.load_model('./Networks/model_eps_76000.pth')
-agent.epsilon = 0.0
+agent.epsilon = 0.15
 
 
-stat = env.reset()
+state = env.reset()
 
 # --- LOOP ---
 def map_keys():
@@ -50,11 +53,7 @@ def map_keys():
     NN = 'Key.cmd_r' in pressed_keys
 
     # --- combinaties ---
-    if picture:
-        return 999
-    if NN:
-        return 998
-    elif right and jump and run:
+    if right and jump and run:
         return 4  # right + A + B
     elif right and jump:
         return 2  # right + A
@@ -79,34 +78,35 @@ def map_keys():
     else:
         return 0  # NOOP
 
-pic = 33
+def save_csv(rows, path):
+    with open(path, "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(['step', 'action', 'reward', 'q_values'])  # header
+        writer.writerows(rows)
+
 done = False
 total_reward = 0
 r = []
+
+metadata = []
+frame_nr = 0
+step = 0
+
 while not done:
-    action = map_keys()
+    q_values = agent.get_q_values(state)
 
-    if action == 999:
-        # we want to save the state
-        last_frame = state
-        np.save(f"./recordings/human/state_{pic}.npy", last_frame)
+    frame_nr += 1
+    # action = map_keys()
+    action = agent.choose_action(state)
 
-        # 2. Color image for presentation
-        color_frame = env.render(mode="rgb_array")
-        cv2.imwrite(f"./recordings/human/state_{pic}_color.png", cv2.cvtColor(color_frame, cv2.COLOR_RGB2BGR))
-        pic += 1
-        time.sleep(0.3)
-        action = 0
-    if action == 998:
-        pref_action = agent.choose_action(state)
-        pref_action = action_dict[pref_action]
-        max_q, min_q, importance, _ = agent.get_state_importance(state)
-        print(f"preferred action: {pref_action}, v(s): {max_q:.3f}, I(s  ): {importance:.3f}")
-        time.sleep(0.3)
-        action = 0
-
-
-
+    # if action == 3:
+    #     action = 1
+    # # elif action == 4:
+    # #     action = 2
+    # elif action == 8:
+    #     action = 6
+    # # elif action == 9:
+    # #     actipn =7
 
     state, reward, done, info     = env.step(action)
     reward /= 30
@@ -115,10 +115,20 @@ while not done:
     env.render()
     time.sleep(1/25)
 
+
+    q_list = q_values[0].detach().cpu().tolist()
+    q_list = [round(q, 3) for q in q_list]
+
+    metadata.append((step, action, reward, q_list))
+
+    step += 1
+
     if 'Key.esc' in pressed_keys:
         break
 
 env.close()
-print(f"minR: {min(r):.4f}, meanR: {sum(r)/len(r):.4f}, maxR: {max(r):.4f}")
-print('Your total reward is', total_reward)
-listener.stop()
+
+save_csv(metadata, "./replays/actions_with_info.csv")
+
+
+

@@ -46,6 +46,11 @@ class Agent:
                 .to(self.online_network.device)
             return torch.argmax(self.online_network(observation)).item()
 
+    def get_q_values(self, observation):
+        observation = torch.tensor(np.array(observation), dtype=torch.float32).unsqueeze(0) \
+            .to(self.online_network.device)
+        return self.online_network(observation)
+
     def get_state_importance(self, observation):
         observation = torch.tensor(np.array(observation), dtype=torch.float32).unsqueeze(0) \
             .to(self.online_network.device)
