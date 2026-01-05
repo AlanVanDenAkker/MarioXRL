@@ -4,7 +4,7 @@ import random
 import os
 import cv2
 import gym_super_mario_bros
-import matplotlib.pyplot as plt
+# import matplotlib.pyplot as plt
 from PIL import Image
 
 import torch.nn.functional as F
@@ -221,16 +221,16 @@ def explain_action(img, agent, a_star=None):
     return saliency
 
 
-def save_saliency_plot(path, saliency, gameframe):
-
-    plt.figure(figsize=(6, 6))
-    plt.imshow(gameframe, cmap='gray', interpolation='nearest')
-    plt.imshow(saliency, cmap='jet', alpha=0.3, interpolation='nearest')
-    plt.colorbar(label="Importance (0–1)", fraction=0.045)
-    plt.axis('off')
-
-    plt.savefig(path, bbox_inches="tight", pad_inches=0)
-    plt.close()
+# def save_saliency_plot(path, saliency, gameframe):
+#
+#     plt.figure(figsize=(6, 6))
+#     plt.imshow(gameframe, cmap='gray', interpolation='nearest')
+#     plt.imshow(saliency, cmap='jet', alpha=0.3, interpolation='nearest')
+#     plt.colorbar(label="Importance (0–1)", fraction=0.045)
+#     plt.axis('off')
+#
+#     plt.savefig(path, bbox_inches="tight", pad_inches=0)
+#     plt.close()
 
 
 @torch.no_grad()
