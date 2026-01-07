@@ -34,7 +34,7 @@ env.render()
 env.unwrapped.viewer._window.set_size(550, 500)
 
 agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_space.n)
-agent.load_model('./Networks/model_eps_76000.pth')
+agent.load_model('./Networks/model_eps_76000_old.pth')
 agent.epsilon = 0.15
 
 

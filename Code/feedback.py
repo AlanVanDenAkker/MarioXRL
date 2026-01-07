@@ -138,11 +138,12 @@ def make_html(INPUT_DIR = "./", OUTPUT_HTML = "./report.html"):
 
 if __name__ == "__main__":
     agent = Agent(input_dims=(4, 84, 84), num_actions=12)
-    agent.load_model('../Networks/model_eps_76000.pth')
+    agent.load_model('../Networks/model_eps_76000_old.pth')
     agent.epsilon = 0.0
 
     metadata = pd.read_csv('./actions_with_info.csv')
-    step=158
+    # step = metadata['MI'].argmax().item()
+    step=160
     print(step)
     actions = metadata['action']
     actions_before = actions[:step]

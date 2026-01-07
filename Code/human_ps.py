@@ -30,7 +30,7 @@ window.set_location(400, 200)
 # window.set_location(200, 600)
 
 agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_space.n)
-agent.load_model('./Networks/model_eps_76000.pth')
+agent.load_model('./Networks/model_eps_76000_old.pth')
 agent.epsilon = 0.0
 
 def save_csv(rows, path):
@@ -81,6 +81,7 @@ while True:
     step += 1
 
     if done:
+        break
         done = False
         env.reset()
 
