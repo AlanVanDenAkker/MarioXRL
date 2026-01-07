@@ -66,7 +66,7 @@ while eps < nr_eps:
                 terminal = done
                 agent.store_in_memory(state, action, reward, next_state, terminal)
 
-            if eps > 1000:
+            if eps > 100:
                 agent.train()
                 agent.optimize_model()
 
