@@ -68,7 +68,7 @@ while True:
     # q_values = agent.get_q_values(state)
 
     state, reward, done, info = env.step(action)
-    # reward /= 30
+    reward /= 30
 
     flag_reached = info.get("flag_get", False)
     died = done and not flag_reached and not info.get("TimeLimit.truncated", False)
@@ -91,5 +91,6 @@ while True:
 
 env.close()
 
+print(total_reward)
 save_csv(metadata, "./replays/actions_with_info.csv")
 

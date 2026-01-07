@@ -6,7 +6,7 @@ from HelperFunctions import random_shift, blur_patch
 from tensordict import TensorDict, nn
 from torchrl.data import TensorDictReplayBuffer, LazyMemmapStorage
 from torch.nn.utils import clip_grad_norm_
-from gym_super_mario_bros.actions import COMPLEX_MOVEMENT, RIGHT_ONLY
+
 
 
 
@@ -51,6 +51,7 @@ class Agent:
 
     def choose_action(self, observation):
         if np.random.random() < self.epsilon:
+            print('random action')
             return np.random.randint(0, self.num_actions)
         else:
             observation = torch.tensor(np.array(observation), dtype=torch.float32).unsqueeze(0)\
@@ -61,6 +62,11 @@ class Agent:
         observation = torch.tensor(np.array(observation), dtype=torch.float32).unsqueeze(0) \
             .to(self.online_network.device)
         return self.online_network(observation)
+
+    def eval(self):
+        self.online_network.eval()
+    def train(self):
+        self.online_network.train()
 
     def get_state_importance(self, observation):
         observation = torch.tensor(np.array(observation), dtype=torch.float32).unsqueeze(0) \
