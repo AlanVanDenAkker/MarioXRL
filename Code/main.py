@@ -50,21 +50,34 @@ while eps < nr_eps:
     eps_reward = 0.0
 
     while not done:
+        agent.eval()
         action = agent.choose_action(state)
-        next_state, reward, done, info = env.step(action)
-        reward /= 30
 
-        if not info.get("TimeLimit.truncated", False):
-            terminal = done
-            agent.store_in_memory(state, action, reward, next_state, terminal)
+        if action in [2, 4, 5]:  # right jump, left jump, jump
+            repeat = 6
+        else:
+            repeat = 1
 
-        if eps > 100:
-            agent.optimize_model()
+        for _ in range(repeat):
+            next_state, reward, done, info = env.step(action)
+            reward /= 30
 
-        state = next_state
+            if not info.get("TimeLimit.truncated", False):
+                terminal = done
+                agent.store_in_memory(state, action, reward, next_state, terminal)
 
-        eps_reward += reward
-        # env.render()
+            if eps > 1000:
+                agent.train()
+                agent.optimize_model()
+
+            state = next_state
+
+            eps_reward += reward
+            # env.render()
+            # time.sleep(1/25)
+
+            if done:
+                break
 
     if not special:
         rewards.append(eps_reward)

@@ -1,4 +1,5 @@
 import torch
+import os
 import numpy as np
 from DQN import AgentNN
 from HelperFunctions import random_shift, blur_patch
@@ -16,8 +17,8 @@ class Agent:
         self.learn_step_counter = 0
 
         self.lr0 = 0.0002
-        self.H = 1_200_000
-        self.gamma = 0.99
+        self.H = 1_800_000
+        self.gamma = 0.995
         self.epsilon = 1
         self.eps_min = 0.05
         self.decay = 0.99999975
@@ -33,25 +34,27 @@ class Agent:
         self.optimizer = torch.optim.Adam([
             {"params": self.online_network.conv_parameters(),
              "lr": self.lr0 * 0.3,
-             "weight_decay": 1e-6},
+             "weight_decay": 5e-7},
 
             {"params": self.online_network.nonconv_parameters(),
              "lr": self.lr0,
-             "weight_decay": 1e-6},
+             "weight_decay": 5e-7},
         ])
         self._reset_optimizer_lrs()
 
-        self.scheduler = torch.optim.lr_scheduler.LambdaLR(self.optimizer, lr_lambda=lambda t: max(1e-5 / self.lr0, 0.5 ** (t / self.H)))
+        self.scheduler = torch.optim.lr_scheduler.LambdaLR(self.optimizer, lr_lambda=lambda t: max(5e-5 / self.lr0, 0.5 ** (t / self.H)))
         self.loss_fn = torch.nn.SmoothL1Loss()
 
         replay_buffer_capacity = 500_000
-        storage = LazyMemmapStorage(replay_buffer_capacity)
+        storage = LazyMemmapStorage(
+            replay_buffer_capacity,
+            scratch_dir="./Networks/replay_memmap"
+        )
         self.replay_buffer = TensorDictReplayBuffer(storage=storage)
 
 
     def choose_action(self, observation):
         if np.random.random() < self.epsilon:
-            print('random action')
             return np.random.randint(0, self.num_actions)
         else:
             observation = torch.tensor(np.array(observation), dtype=torch.float32).unsqueeze(0)\
@@ -150,7 +153,7 @@ class Agent:
         keys = ('state', 'action', 'reward', 'next_state', 'done')
 
         states, actions, rewards, next_states, dones = [samples[key] for key in keys]
-        states = random_shift(states, pad=5); next_states = random_shift(next_states, pad=5)  # to prevent overfitting
+        states = random_shift(states, pad=5)  # to prevent overfitting
 
 
         states = states.to(torch.float32)
