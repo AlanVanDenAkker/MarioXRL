@@ -68,7 +68,12 @@ while True:
     # q_values = agent.get_q_values(state)
 
     state, reward, done, info = env.step(action)
+    if action in [2, 4, 5]:
+        reward -= 0.5
+    elif done:
+        reward *= 2
     reward /= 30
+    print(reward)
 
     flag_reached = info.get("flag_get", False)
     died = done and not flag_reached and not info.get("TimeLimit.truncated", False)
@@ -88,6 +93,7 @@ while True:
         break
         # done = False
         # env.reset()
+
 
 env.close()
 

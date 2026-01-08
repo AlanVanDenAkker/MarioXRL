@@ -2,7 +2,7 @@ from collections import deque
 
 import gym_super_mario_bros
 
-from HelperFunctions import init_env
+from HelperFunctions import init_env, run_eps_zero
 
 NO_RUN_MOVEMENT = [
     ["NOOP"],
@@ -50,23 +50,27 @@ while eps < nr_eps:
     eps_reward = 0.0
 
     while not done:
-        action = agent.choose_action(state)
+        a = agent.choose_action(state)
 
-        if action in [2, 4, 5]:  # right jump, left jump, jump
-            repeat = 6
+        if a in [2, 4, 5]:  # right jump, left jump, jump
+            jump_action = True
+            action_sequence = [a for _ in range(6)] + [0]
         else:
-            repeat = 1
+            jump_action = False
+            action_sequence = [a]
 
-        for _ in range(repeat):
+        first = True
+        for action in action_sequence:
             next_state, reward, done, info = env.step(action)
+            if jump_action and first:
+                reward -= 0.05
+                first = False
             reward /= 30
 
-            if not info.get("TimeLimit.truncated", False):
-                terminal = done
-                agent.store_in_memory(state, action, reward, next_state, terminal)
+            if (not info.get("TimeLimit.truncated", False)) and (not (action == 0 and jump_action)):
+                agent.store_in_memory(state, action, reward, next_state, done)
 
-            if eps > 100:
-                agent.optimize_model()
+
 
             state = next_state
 
@@ -76,6 +80,8 @@ while eps < nr_eps:
 
             if done:
                 break
+        if eps > 100:
+            agent.optimize_model()
 
     if not special:
         rewards.append(eps_reward)
@@ -86,13 +92,24 @@ while eps < nr_eps:
 
         param_std = agent.parameter_std()
 
+        # simple evaluation copy without exploration
+        test_env = gym_super_mario_bros.make('SuperMarioBros-1-1-v0')
+        test_env = JoypadSpace(test_env, NO_RUN_MOVEMENT)
+        test_env = apply_wrappers(test_env)
+
+        test_agent = Agent(input_dims=test_env.observation_space.shape, num_actions=test_env.action_space.n)
+        test_agent.online_network.load_state_dict(agent.online_network.state_dict())
+
+        test_reward = run_eps_zero(test_env, test_agent)
+        test_env.close()
+
         if not os.path.exists(f"./Networks/info.txt"):
             open(f"./Networks/info.txt", "w").close()
         with open(f"./Networks/info.txt", "a") as f:
             f.write(f'eps: {eps}, avg reward: {np.mean(rewards):.3f}, Epsilon: {agent.epsilon:.2f}, Learning Rate: '
-                    f'{agent.optimizer.param_groups[1]["lr"]:.6f}, param std: {param_std:.4f}\n')
+                    f'{agent.optimizer.param_groups[1]["lr"]:.6f}, param std: {param_std:.4f}, '
+                    f'test reward: {test_reward:.3f}\n')
 
 agent.save_model(f'./Networks/model_eps_{eps}.pt')
 
 env.close()
-

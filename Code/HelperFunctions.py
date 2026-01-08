@@ -9,6 +9,7 @@ from PIL import Image
 
 import torch.nn.functional as F
 from nes_py.wrappers import JoypadSpace
+
 from wrappers import apply_wrappers
 import torch
 
@@ -108,7 +109,20 @@ def init_env(env):
 
     return env, state, special
 
+def run_eps_zero(env, agent):
+    state = env.reset()
+    agent.epsilon = 0
 
+    done = False
+    steps = 0
+    total_reward = 0
+    while not done:
+        action = agent.choose_action(state)
+        state, reward, done, _ = env.step(action)
+        steps += 1
+        total_reward += (reward / 30)
+
+    return total_reward
 
 
 def set_env_to_state(actions):

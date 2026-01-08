@@ -2,7 +2,7 @@ import torch
 import os
 import numpy as np
 from DQN import AgentNN
-from HelperFunctions import random_shift, blur_patch
+from HelperFunctions import random_shift
 
 from tensordict import TensorDict, nn
 from torchrl.data import TensorDictReplayBuffer, LazyMemmapStorage
