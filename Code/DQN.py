@@ -21,8 +21,7 @@ class AgentNN(nn.Module):
         self.fc_encoder = nn.Sequential(
             nn.Flatten(),
             nn.Linear(conv_out_size, 512),
-            nn.ReLU(),
-            nn.Dropout(p=0.15)
+            nn.ReLU()
         )
 
         self.network = nn.Sequential(
@@ -30,7 +29,6 @@ class AgentNN(nn.Module):
             self.fc_encoder,
             nn.Linear(512, 512),
             nn.ReLU(),
-            nn.Dropout(p=0.15),
             nn.Linear(512, num_actions)
         )
 

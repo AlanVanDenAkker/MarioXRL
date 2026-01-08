@@ -50,7 +50,6 @@ while eps < nr_eps:
     eps_reward = 0.0
 
     while not done:
-        agent.eval()
         action = agent.choose_action(state)
 
         if action in [2, 4, 5]:  # right jump, left jump, jump
@@ -67,7 +66,6 @@ while eps < nr_eps:
                 agent.store_in_memory(state, action, reward, next_state, terminal)
 
             if eps > 100:
-                agent.train()
                 agent.optimize_model()
 
             state = next_state

@@ -17,8 +17,8 @@ class Agent:
         self.learn_step_counter = 0
 
         self.lr0 = 0.0002
-        self.H = 1_800_000
-        self.gamma = 0.995
+        self.H = 2_000_000
+        self.gamma = 0.99
         self.epsilon = 1
         self.eps_min = 0.05
         self.decay = 0.99999975
@@ -42,10 +42,10 @@ class Agent:
         ])
         self._reset_optimizer_lrs()
 
-        self.scheduler = torch.optim.lr_scheduler.LambdaLR(self.optimizer, lr_lambda=lambda t: max(5e-5 / self.lr0, 0.5 ** (t / self.H)))
+        self.scheduler = torch.optim.lr_scheduler.LambdaLR(self.optimizer, lr_lambda=lambda t: max(6e-5 / self.lr0, 0.5 ** (t / self.H)))
         self.loss_fn = torch.nn.SmoothL1Loss()
 
-        replay_buffer_capacity = 500_000
+        replay_buffer_capacity = 600_000
         storage = LazyMemmapStorage(
             replay_buffer_capacity,
             scratch_dir="./Networks/replay_memmap"
@@ -65,11 +65,6 @@ class Agent:
         observation = torch.tensor(np.array(observation), dtype=torch.float32).unsqueeze(0) \
             .to(self.online_network.device)
         return self.online_network(observation)
-
-    def eval(self):
-        self.online_network.eval()
-    def train(self):
-        self.online_network.train()
 
     def get_state_importance(self, observation):
         observation = torch.tensor(np.array(observation), dtype=torch.float32).unsqueeze(0) \
