@@ -50,8 +50,6 @@ while eps < nr_eps:
     eps_reward = 0.0
 
     agent.epsilon = max(0.9999**eps, 0.05)
-    agent.learn_step_counter += 1
-    agent.sync_networks()
 
     while not done:
         a = agent.choose_action(state)

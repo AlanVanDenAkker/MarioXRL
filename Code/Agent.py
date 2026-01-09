@@ -20,7 +20,7 @@ class Agent:
         self.H = 2_000_000
         self.gamma = 0.99
         self.batch_size = 32
-        self.sync_network_rate = 30
+        self.sync_network_rate = 10_000
         self.device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
 
 
@@ -131,6 +131,8 @@ class Agent:
         if len(self.replay_buffer) < self.batch_size:
             return
 
+        self.sync_networks()
+
         self.optimizer.zero_grad()
 
         samples = self.replay_buffer.sample(self.batch_size).to(self.online_network.device)
@@ -166,3 +168,4 @@ class Agent:
 
         self.optimizer.step()
         self.scheduler.step()
+        self.learn_step_counter += 1
