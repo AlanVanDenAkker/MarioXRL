@@ -26,7 +26,7 @@ warnings.filterwarnings("ignore", category=UserWarning)
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 start_time = time.time()
-nr_eps = 90_000
+nr_eps = 500_000
 
 env = gym_super_mario_bros.make('SuperMarioBros-1-1-v0')
 env = JoypadSpace(env, NO_RUN_MOVEMENT)
@@ -48,6 +48,10 @@ while eps < nr_eps:
     env, state, special = init_env(env)
 
     eps_reward = 0.0
+
+    agent.epsilon = max(0.9999**eps, 0.05)
+    agent.learn_step_counter += 1
+    agent.sync_networks()
 
     while not done:
         a = agent.choose_action(state)

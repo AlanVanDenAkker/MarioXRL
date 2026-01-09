@@ -15,15 +15,12 @@ class Agent:
     def __init__(self, input_dims, num_actions):
         self.num_actions = num_actions
         self.learn_step_counter = 0
-
+        self.epsilon = 1.0
         self.lr0 = 0.0002
         self.H = 2_000_000
         self.gamma = 0.99
-        self.epsilon = 1
-        self.eps_min = 0.05
-        self.decay = 0.99999975
         self.batch_size = 32
-        self.sync_network_rate = 15_000
+        self.sync_network_rate = 30
         self.device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
 
 
@@ -76,9 +73,6 @@ class Agent:
         full_q_values = q_values.squeeze(0).detach().cpu().numpy()
         return best_action, worst_action, importance, full_q_values
 
-    def decay_epsilon(self):
-        self.epsilon = max(self.epsilon * self.decay, self.eps_min)
-
     def store_in_memory(self, state, action, reward, next_state, done):
         state_tensor = torch.tensor(np.array(state), dtype=torch.uint8)
         next_state_tensor = torch.tensor(np.array(next_state), dtype=torch.uint8)
@@ -102,7 +96,6 @@ class Agent:
             "target_state_dict": self.target_network.state_dict(),
             "optimizer_state_dict": self.optimizer.state_dict(),
             "scheduler_state_dict": self.scheduler.state_dict(),
-            "epsilon": self.epsilon,
             "learn_step_counter": self.learn_step_counter,
         }
         torch.save(checkpoint, path)
@@ -116,7 +109,6 @@ class Agent:
             self.optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
             self._reset_optimizer_lrs()
             # self.scheduler.load_state_dict(checkpoint["scheduler_state_dict"])
-            self.epsilon = checkpoint.get("epsilon", self.epsilon)
             self.learn_step_counter = checkpoint.get("learn_step_counter", self.learn_step_counter)
 
         else:
@@ -138,8 +130,6 @@ class Agent:
     def optimize_model(self):
         if len(self.replay_buffer) < self.batch_size:
             return
-
-        self.sync_networks()
 
         self.optimizer.zero_grad()
 
@@ -176,6 +166,3 @@ class Agent:
 
         self.optimizer.step()
         self.scheduler.step()
-        self.learn_step_counter += 1
-
-        self.decay_epsilon()

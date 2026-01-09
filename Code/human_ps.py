@@ -73,7 +73,6 @@ while True:
     elif done:
         reward *= 2
     reward /= 30
-    print(reward)
 
     flag_reached = info.get("flag_get", False)
     died = done and not flag_reached and not info.get("TimeLimit.truncated", False)
