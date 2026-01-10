@@ -21,12 +21,13 @@ import time
 import numpy as np
 import os
 
+
 import warnings
 warnings.filterwarnings("ignore", category=UserWarning)
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 start_time = time.time()
-nr_eps = 500_000
+nr_eps = 90_000
 
 env = gym_super_mario_bros.make('SuperMarioBros-1-1-v0')
 env = JoypadSpace(env, NO_RUN_MOVEMENT)
@@ -38,6 +39,7 @@ print(agent.device)
 print(agent.online_network.device)
 
 rewards = deque([0.], maxlen=500)
+nstep_buf = deque([], maxlen=agent.n)
 
 eps = -1
 
@@ -46,42 +48,50 @@ while eps < nr_eps:
 
     done = False
     env, state, special = init_env(env)
+    nstep_buf.clear()
 
     eps_reward = 0.0
 
-    agent.epsilon = max(0.9999**eps, 0.05)
+    agent.epsilon = max(0.999925**eps, 0.05)
 
     while not done:
-        a = agent.choose_action(state)
+        action = agent.choose_action(state)
 
-        if a in [2, 4, 5]:  # right jump, left jump, jump
-            jump_action = True
-            action_sequence = [a for _ in range(6)] + [0]
-        else:
-            jump_action = False
-            action_sequence = [a]
+        next_state, reward, done, info = env.step(action)
+        if action in [2, 4, 5]:
+            reward -= 0.3
 
-        first = True
-        for action in action_sequence:
-            next_state, reward, done, info = env.step(action)
-            if jump_action and first:
-                reward -= 0.05
-                first = False
-            reward /= 30
+        reward /= 30
 
-            if (not info.get("TimeLimit.truncated", False)) and (not (action == 0 and jump_action)):
-                agent.store_in_memory(state, action, reward, next_state, done)
-
-
-
-            state = next_state
-
-            eps_reward += reward
-            # env.render()
-            # time.sleep(1/25)
-
+        if not info.get("TimeLimit.truncated", False):
+            nstep_buf.append((state, action, reward, next_state, done))
             if done:
-                break
+                while len(nstep_buf) > 0:
+                    R = 0.0
+                    for i, (_, _, r, _, _) in enumerate(nstep_buf):
+                        R += (agent.gamma ** i) * r
+
+                    s0, a0, _, _, _ = nstep_buf[0]
+                    _, _, _, sn, dn = nstep_buf[-1]
+
+                    agent.store_in_memory(s0, a0, R, sn, dn)
+                    nstep_buf.popleft()
+
+            elif len(nstep_buf) == agent.n:
+                R = 0.0
+                for i, (_, _, r, _, _) in enumerate(nstep_buf):
+                    R += (agent.gamma ** i) * r
+
+                s0, a0, _, _, _ = nstep_buf[0]
+                _, _, _, sn, dn = nstep_buf[-1]
+
+                agent.store_in_memory(s0, a0, R, sn, dn)
+
+        state = next_state
+
+        eps_reward += reward
+        # env.render()
+        # time.sleep(1/250)
         if eps > 100:
             agent.optimize_model()
 

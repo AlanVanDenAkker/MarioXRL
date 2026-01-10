@@ -9,8 +9,6 @@ from torchrl.data import TensorDictReplayBuffer, LazyMemmapStorage
 from torch.nn.utils import clip_grad_norm_
 
 
-
-
 class Agent:
     def __init__(self, input_dims, num_actions):
         self.num_actions = num_actions
@@ -21,6 +19,7 @@ class Agent:
         self.gamma = 0.99
         self.batch_size = 32
         self.sync_network_rate = 10_000
+        self.n = 3
         self.device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
 
 
@@ -160,7 +159,7 @@ class Agent:
         ).squeeze(1)
 
 
-        target_q = rewards + self.gamma * next_q * (1 - dones.float())
+        target_q = rewards + (self.gamma ** self.n) * next_q * (1 - dones.float())
 
         loss = self.loss_fn(q_values, target_q)
         loss.backward()
