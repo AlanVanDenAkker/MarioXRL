@@ -33,7 +33,7 @@ env = gym_super_mario_bros.make('SuperMarioBros-1-1-v0')
 env = JoypadSpace(env, NO_RUN_MOVEMENT)
 env = apply_wrappers(env)
 
-agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_space.n)
+agent = Agent(input_dims=(4, 51, 84), num_actions=env.action_space.n)
 
 print(agent.device)
 print(agent.online_network.device)
@@ -52,7 +52,7 @@ while eps < nr_eps:
 
     eps_reward = 0.0
 
-    agent.epsilon = max(0.999925**eps, 0.05)
+    agent.epsilon = max(0.999945**eps, 0.05)
 
     while not done:
         action = agent.choose_action(state)
@@ -109,7 +109,7 @@ while eps < nr_eps:
         test_env = JoypadSpace(test_env, NO_RUN_MOVEMENT)
         test_env = apply_wrappers(test_env)
 
-        test_agent = Agent(input_dims=test_env.observation_space.shape, num_actions=test_env.action_space.n)
+        test_agent = Agent(input_dims=(4, 51, 84), num_actions=test_env.action_space.n)
         test_agent.online_network.load_state_dict(agent.online_network.state_dict())
 
         test_reward = run_eps_zero(test_env, test_agent)
@@ -119,7 +119,7 @@ while eps < nr_eps:
             open(f"./Networks/info.txt", "w").close()
         with open(f"./Networks/info.txt", "a") as f:
             f.write(f'eps: {eps}, avg reward: {np.mean(rewards):.3f}, Epsilon: {agent.epsilon:.2f}, Learning Rate: '
-                    f'{agent.optimizer.param_groups[1]["lr"]:.6f}, param std: {param_std:.4f}, '
+                    f'{agent.optimizer.param_groups[0]["lr"]:.6f}, param std: {param_std:.4f}, '
                     f'test reward: {test_reward:.3f}\n')
 
 agent.save_model(f'./Networks/model_eps_{eps}.pt')

@@ -9,6 +9,7 @@ from PIL import Image
 
 import torch.nn.functional as F
 from nes_py.wrappers import JoypadSpace
+from statistics import median
 
 from wrappers import apply_wrappers
 import torch
@@ -109,20 +110,27 @@ def init_env(env):
 
     return env, state, special
 
-def run_eps_zero(env, agent):
-    state = env.reset()
-    agent.epsilon = 0
+def run_eps_zero(env, agent, runs=10):
+    agent.epsilon = 0.05
 
-    done = False
-    steps = 0
-    total_reward = 0
-    while not done:
-        action = agent.choose_action(state)
-        state, reward, done, _ = env.step(action)
-        steps += 1
-        total_reward += (reward / 30)
+    rewards = []
 
-    return total_reward
+    for run in range(runs):
+        state = env.reset()
+
+        done = False
+        steps = 0
+        total_reward = 0
+        while not done:
+            action = agent.choose_action(state)
+            state, reward, done, _ = env.step(action)
+            if action in [2, 4, 5]:
+                reward -= 0.3
+            steps += 1
+            total_reward += (reward / 30)
+        rewards.append(total_reward)
+
+    return median(rewards)
 
 
 def set_env_to_state(actions):
@@ -193,19 +201,14 @@ def record_RL(env, state, agent, out_path, fps=15, n_steps=1e8):
     writer.release()
 
 def blur_patch(state, x, y, patch_size=20, k=5):
-    # state: torch.Tensor (C,H,W)
-    s = state.clone()
-
-    y0 = max(int(y - patch_size // 2), 0)
-    y1 = min(int(y + patch_size // 2), s.shape[-2])
-    x0 = max(int(x - patch_size // 2), 0)
-    x1 = min(int(x + patch_size // 2), s.shape[-1])
-
-    for f in range(s.shape[0]):
-        patch = s[f, y0:y1, x0:x1].cpu().numpy()
-        patch = cv2.GaussianBlur(patch, (k, k), sigmaX=3)
-        s[f, y0:y1, x0:x1] = torch.from_numpy(patch).to(s.device)
-
+    s = state.copy()
+    for f in range(4):
+        # print(y-patch_size/2, y+patch_size/2, x-patch_size/2, x+patch_size/2)
+        patch = s[f, max(int(y-patch_size/2), 0):min(int(y+patch_size/2), 84),
+        max(int(x-patch_size/2), 0):min(int(x+patch_size/2), 84)]
+        blurred = cv2.GaussianBlur(patch, (k, k), sigmaX=5)
+        s[f, max(int(y-patch_size/2), 0):min(int(y+patch_size/2), 84),
+        max(int(x-patch_size/2), 0):min(int(x+patch_size/2), 84)] = blurred
     return s
 
 
@@ -214,8 +217,8 @@ def get_saliency(q, q_p, a_star):
     P = torch.softmax(q, dim=0)
     Pp = torch.softmax(q_p, dim=0)
     delta_p = abs((P[a_star] - Pp[a_star]).item())
-    other_q = torch.softmax(q[torch.arange(12) != a_star], dim=0)
-    other_q_p = torch.softmax(q_p[torch.arange(12) != a_star], dim=0)
+    other_q = torch.softmax(q[torch.arange(7) != a_star], dim=0)
+    other_q_p = torch.softmax(q_p[torch.arange(7) != a_star], dim=0)
     KL = torch.nn.functional.kl_div(torch.log(other_q_p), other_q, reduction='sum')
 
     K = 1 / (1 + KL)
@@ -253,16 +256,17 @@ def explain_action(img, agent, a_star=None):
     return saliency
 
 
-# def save_saliency_plot(path, saliency, gameframe):
-#
-#     plt.figure(figsize=(6, 6))
-#     plt.imshow(gameframe, cmap='gray', interpolation='nearest')
-#     plt.imshow(saliency, cmap='jet', alpha=0.3, interpolation='nearest')
-#     plt.colorbar(label="Importance (0–1)", fraction=0.045)
-#     plt.axis('off')
-#
-#     plt.savefig(path, bbox_inches="tight", pad_inches=0)
-#     plt.close()
+def save_saliency_plot(path, saliency, gameframe):
+    import matplotlib.pyplot as plt
+
+    plt.figure(figsize=(6, 6))
+    plt.imshow(gameframe, cmap='gray', interpolation='nearest')
+    plt.imshow(saliency, cmap='jet', alpha=0.3, interpolation='nearest')
+    plt.colorbar(label="Importance (0–1)", fraction=0.045)
+    plt.axis('off')
+
+    plt.savefig(path, bbox_inches="tight", pad_inches=0)
+    plt.close()
 
 
 @torch.no_grad()

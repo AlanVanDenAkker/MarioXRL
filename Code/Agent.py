@@ -14,7 +14,7 @@ class Agent:
         self.num_actions = num_actions
         self.learn_step_counter = 0
         self.epsilon = 1.0
-        self.lr0 = 0.0002
+        self.lr0 = 0.00025
         self.H = 2_000_000
         self.gamma = 0.99
         self.batch_size = 32
@@ -27,16 +27,7 @@ class Agent:
         self.target_network = AgentNN(input_dims, num_actions, freeze=True)
         self.target_network.load_state_dict(self.online_network.state_dict())
 
-        self.optimizer = torch.optim.Adam([
-            {"params": self.online_network.conv_parameters(),
-             "lr": self.lr0 * 0.3,
-             "weight_decay": 5e-7},
-
-            {"params": self.online_network.nonconv_parameters(),
-             "lr": self.lr0,
-             "weight_decay": 5e-7},
-        ])
-        self._reset_optimizer_lrs()
+        self.optimizer = torch.optim.Adam(self.online_network.parameters(), lr=self.lr0, weight_decay=5e-7)
 
         self.scheduler = torch.optim.lr_scheduler.LambdaLR(self.optimizer, lr_lambda=lambda t: max(6e-5 / self.lr0, 0.5 ** (t / self.H)))
         self.loss_fn = torch.nn.SmoothL1Loss()
@@ -106,7 +97,6 @@ class Agent:
             self.online_network.load_state_dict(checkpoint["online_state_dict"])
             self.target_network.load_state_dict(checkpoint["target_state_dict"])
             self.optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
-            self._reset_optimizer_lrs()
             # self.scheduler.load_state_dict(checkpoint["scheduler_state_dict"])
             self.learn_step_counter = checkpoint.get("learn_step_counter", self.learn_step_counter)
 
@@ -114,14 +104,6 @@ class Agent:
             # Backwards compatibility with checkpoints that only stored network weights.
             self.online_network.load_state_dict(checkpoint)
             self.target_network.load_state_dict(checkpoint)
-
-    def _reset_optimizer_lrs(self):
-        """Ensure optimizer param groups follow the latest lr0 setting."""
-        if not self.optimizer.param_groups:
-            return
-        self.optimizer.param_groups[0]["lr"] = self.lr0 * 0.3
-        if len(self.optimizer.param_groups) > 1:
-            self.optimizer.param_groups[1]["lr"] = self.lr0
 
     def parameter_std(self):
         return torch.cat([p.data.flatten() for p in self.online_network.parameters()]).std().item()
@@ -140,7 +122,6 @@ class Agent:
 
         states, actions, rewards, next_states, dones = [samples[key] for key in keys]
         states = random_shift(states, pad=5)  # to prevent overfitting
-
 
         states = states.to(torch.float32)
         next_states = next_states.to(torch.float32)
