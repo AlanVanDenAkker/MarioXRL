@@ -33,8 +33,8 @@ window.set_location(400, 200)
 # env.unwrapped.viewer._window.set_size(550, 500)
 # window.set_location(200, 600)
 
-agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_space.n)
-agent.load_model('./Networks/model_eps_57000.pt')
+agent = Agent(input_dims=(4, 51, 84), num_actions=env.action_space.n)
+agent.load_model('./Networks/model_eps_60000.pt')
 
 def save_csv(rows, path):
     with open(path, "w", newline="") as f:

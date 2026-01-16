@@ -1,5 +1,13 @@
 
-from gym_super_mario_bros.actions import COMPLEX_MOVEMENT
+NO_RUN_MOVEMENT = [
+    ["NOOP"],
+    ["right"],
+    ["right", "A"],
+    ["left"],
+    ["left", "A"],
+    ["A"],
+    ['down']
+]
 from Agent import Agent
 import pandas as pd
 from HelperFunctions import *
@@ -8,7 +16,7 @@ import os
 import pandas as pd
 from pathlib import Path
 
-action_dict = {i: a for i, a in enumerate(COMPLEX_MOVEMENT)}
+action_dict = {i: a for i, a in enumerate(NO_RUN_MOVEMENT)}
 
 def make_html(INPUT_DIR = "./replays", OUTPUT_HTML = "./report.html"):
 
@@ -137,12 +145,12 @@ def make_html(INPUT_DIR = "./replays", OUTPUT_HTML = "./report.html"):
 
 
 if __name__ == "__main__":
-    agent = Agent(input_dims=(4, 84, 84), num_actions=7)
-    agent.load_model('./Networks/model_eps_57000.pt')
+    agent = Agent(input_dims=(4, 51, 84), num_actions=7)
+    agent.load_model('./Networks/model_eps_60000.pt')
     agent.epsilon = 0.0
 
     metadata = pd.read_csv('./replays/actions_with_info.csv')
-    step=134
+    step=108
     print(step)
     actions = metadata['action'][:-1]
     actions_before = actions[:step]

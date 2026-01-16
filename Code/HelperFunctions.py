@@ -228,6 +228,8 @@ def get_saliency(q, q_p, a_star):
 
 def explain_action(img, agent, a_star=None):
     observation = img
+    # observation = torch.tensor(observation, dtype=torch.float32).unsqueeze(0)
+
 
     # Find original observation and q_values
     with torch.no_grad():
@@ -236,24 +238,30 @@ def explain_action(img, agent, a_star=None):
         a_star = q.argmax().item()
 
     # Initialize saliency map
-    saliency = np.zeros(shape=(84, 84), dtype=np.float32)
+    saliency = np.zeros(shape=(51, 84), dtype=np.float32)
 
     for x in range(84):
-        for y in range(84):
-            x_img = x * 1;  y_img = y * 1
+        for y in range(51):
+            x_img = x * 1;
+            y_img = y * 1
 
             # Blur and transform a path
             perturbed_state = blur_patch(img, patch_size=10, x=x_img, y=y_img, k=7)
+            perturbed_state = torch.tensor(perturbed_state, dtype=torch.float32).unsqueeze(0)
 
             # FInd the new q-values
             with torch.no_grad():
-                q_p = agent.get_q_values(perturbed_state).squeeze()
+                q_p = agent.get_q_values(perturbed_state.squeeze()).squeeze()
 
             S_f = get_saliency(q, q_p, a_star)
             saliency[y, x] = S_f
-    saliency = np.array(Image.fromarray(saliency).resize((240, 256), Image.NEAREST))
 
-    return saliency
+    saliency = np.array(Image.fromarray(saliency).resize((84, 51), Image.NEAREST))
+
+    full_saliency = np.zeros((84, 84), dtype=np.float32)
+    full_saliency[25:76, :] = saliency
+
+    return full_saliency
 
 
 def save_saliency_plot(path, saliency, gameframe):
