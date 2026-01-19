@@ -1,27 +1,25 @@
 import torch
+import os
 import numpy as np
 from DQN import AgentNN
+from HelperFunctions import random_shift
 
 from tensordict import TensorDict, nn
 from torchrl.data import TensorDictReplayBuffer, LazyMemmapStorage
 from torch.nn.utils import clip_grad_norm_
-from gym_super_mario_bros.actions import COMPLEX_MOVEMENT, RIGHT_ONLY
-
 
 
 class Agent:
     def __init__(self, input_dims, num_actions):
         self.num_actions = num_actions
         self.learn_step_counter = 0
-
+        self.epsilon = 1.0
         self.lr0 = 0.00025
-        self.H = 800_000
+        self.H = 2_000_000
         self.gamma = 0.99
-        self.epsilon = 1
-        self.eps_min = 0.05
-        self.decay = 0.99999975
         self.batch_size = 32
         self.sync_network_rate = 10_000
+        self.n = 3
         self.device = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
 
 
@@ -29,12 +27,16 @@ class Agent:
         self.target_network = AgentNN(input_dims, num_actions, freeze=True)
         self.target_network.load_state_dict(self.online_network.state_dict())
 
-        self.optimizer = torch.optim.Adam(self.online_network.parameters(), lr=self.lr0)
-        self.scheduler = torch.optim.lr_scheduler.LambdaLR(self.optimizer, lr_lambda=lambda t: max(1e-5 / self.lr0, 0.5 ** (t / self.H)))
+        self.optimizer = torch.optim.Adam(self.online_network.parameters(), lr=self.lr0, weight_decay=5e-7)
+
+        self.scheduler = torch.optim.lr_scheduler.LambdaLR(self.optimizer, lr_lambda=lambda t: max(6e-5 / self.lr0, 0.5 ** (t / self.H)))
         self.loss_fn = torch.nn.SmoothL1Loss()
 
-        replay_buffer_capacity = 500_000
-        storage = LazyMemmapStorage(replay_buffer_capacity)
+        replay_buffer_capacity = 600_000
+        storage = LazyMemmapStorage(
+            replay_buffer_capacity,
+            scratch_dir="./Networks/replay_memmap"
+        )
         self.replay_buffer = TensorDictReplayBuffer(storage=storage)
 
 
@@ -61,9 +63,6 @@ class Agent:
         full_q_values = q_values.squeeze(0).detach().cpu().numpy()
         return best_action, worst_action, importance, full_q_values
 
-    def decay_epsilon(self):
-        self.epsilon = max(self.epsilon * self.decay, self.eps_min)
-
     def store_in_memory(self, state, action, reward, next_state, done):
         state_tensor = torch.tensor(np.array(state), dtype=torch.uint8)
         next_state_tensor = torch.tensor(np.array(next_state), dtype=torch.uint8)
@@ -80,12 +79,31 @@ class Agent:
         if self.learn_step_counter % self.sync_network_rate == 0 and self.learn_step_counter > 0:
             self.target_network.load_state_dict(self.online_network.state_dict())
 
+
     def save_model(self, path):
-        torch.save(self.online_network.state_dict(), path)
+        checkpoint = {
+            "online_state_dict": self.online_network.state_dict(),
+            "target_state_dict": self.target_network.state_dict(),
+            "optimizer_state_dict": self.optimizer.state_dict(),
+            "scheduler_state_dict": self.scheduler.state_dict(),
+            "learn_step_counter": self.learn_step_counter,
+        }
+        torch.save(checkpoint, path)
 
     def load_model(self, path):
-        self.online_network.load_state_dict(torch.load(path, map_location=self.device))
-        self.target_network.load_state_dict(torch.load(path, map_location=self.device))
+        checkpoint = torch.load(path, map_location=self.device)
+
+        if isinstance(checkpoint, dict) and "online_state_dict" in checkpoint:
+            self.online_network.load_state_dict(checkpoint["online_state_dict"])
+            self.target_network.load_state_dict(checkpoint["target_state_dict"])
+            self.optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
+            # self.scheduler.load_state_dict(checkpoint["scheduler_state_dict"])
+            self.learn_step_counter = checkpoint.get("learn_step_counter", self.learn_step_counter)
+
+        else:
+            # Backwards compatibility with checkpoints that only stored network weights.
+            self.online_network.load_state_dict(checkpoint)
+            self.target_network.load_state_dict(checkpoint)
 
     def parameter_std(self):
         return torch.cat([p.data.flatten() for p in self.online_network.parameters()]).std().item()
@@ -103,6 +121,7 @@ class Agent:
         keys = ('state', 'action', 'reward', 'next_state', 'done')
 
         states, actions, rewards, next_states, dones = [samples[key] for key in keys]
+        states = random_shift(states, pad=5)  # to prevent overfitting
 
         states = states.to(torch.float32)
         next_states = next_states.to(torch.float32)
@@ -121,7 +140,7 @@ class Agent:
         ).squeeze(1)
 
 
-        target_q = rewards + self.gamma * next_q * (1 - dones.float())
+        target_q = rewards + (self.gamma ** self.n) * next_q * (1 - dones.float())
 
         loss = self.loss_fn(q_values, target_q)
         loss.backward()
@@ -130,5 +149,3 @@ class Agent:
         self.optimizer.step()
         self.scheduler.step()
         self.learn_step_counter += 1
-
-        self.decay_epsilon()
