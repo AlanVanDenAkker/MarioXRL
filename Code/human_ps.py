@@ -34,7 +34,7 @@ window.set_location(400, 200)
 # window.set_location(200, 600)
 
 agent = Agent(input_dims=(4, 51, 84), num_actions=env.action_space.n)
-agent.load_model('./Networks/model_eps_60000.pt')
+agent.load_model('./Networks/model_eps_106500.pt')
 
 def save_csv(rows, path):
     with open(path, "w", newline="") as f:

@@ -8,6 +8,7 @@ NO_RUN_MOVEMENT = [
     ["A"],
     ['down']
 ]
+
 from Agent import Agent
 import pandas as pd
 from HelperFunctions import *
@@ -58,6 +59,8 @@ def make_html(INPUT_DIR = "./replays", OUTPUT_HTML = "./report.html"):
             </div>
             """)
         html.append("</div>")
+
+    html.append(feedback)
 
     # -------------------------
     # Video section
@@ -146,12 +149,22 @@ def make_html(INPUT_DIR = "./replays", OUTPUT_HTML = "./report.html"):
 
 if __name__ == "__main__":
     agent = Agent(input_dims=(4, 51, 84), num_actions=7)
-    agent.load_model('./Networks/model_eps_60000.pt')
+    agent.load_model('./Networks/model_eps_106500.pt')
     agent.epsilon = 0.0
 
     metadata = pd.read_csv('./replays/actions_with_info.csv')
-    step=108
+    step=181
     print(step)
+    row = metadata.iloc[step]
+
+    feedback = f"""
+                <div style="font-size: 20px;">
+                In this situation, you performed the following action: {action_dict[row['action']]} <br>
+                The AI agent thinks you could have done {(100 /row['discounted_return'] * row['value']) - 100:.1f}% better than you did here.<br>
+                In a similar situation, consider doing {action_dict[row['best_action']]} instead and see the video for what happens than. <br>
+                </div>
+                """
+
     actions = metadata['action'][:-1]
     actions_before = actions[:step]
     actions_after = actions[step:]
@@ -161,13 +174,13 @@ if __name__ == "__main__":
     env, state = set_env_to_state(actions_before)
     state_color = env.render(mode='rgb_array')
     state_gray = np.dot(state_color[..., :3], [0.299, 0.587, 0.114]).astype(np.uint8)
+    state_gray = cv2.resize(state_gray,(84, 84), interpolation=cv2.INTER_AREA)
     img = np.array(state).copy()
     saliency = explain_action(img, agent)
     save_saliency_plot('./replays/human_replay.png', saliency, state_gray)
     record_RL(env, state, agent, "./replays/RL_replay.mp4", n_steps=100)
 
     make_html()
-
 
 
 
