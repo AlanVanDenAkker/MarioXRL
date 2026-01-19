@@ -1,16 +1,21 @@
 from pynput import keyboard
 import gym_super_mario_bros
-from gym_super_mario_bros.actions import COMPLEX_MOVEMENT
 from Agent import Agent
 from nes_py.wrappers import JoypadSpace
-import csv
-import torch
-
 from  wrappers import apply_wrappers
 import time
 import numpy as np
 import cv2
-action_dict = {i: a for i, a in enumerate(COMPLEX_MOVEMENT)}
+import csv
+NO_RUN_MOVEMENT = [
+    ["NOOP"],
+    ["right"],
+    ["right", "A"],
+    ["left"],
+    ["left", "A"],
+    ["A"],
+    ['down']
+]
 
 # --- GLOBAL KEY STATE ---
 pressed_keys = set()
@@ -27,18 +32,14 @@ listener.start()
 
 # --- ENV SETUP ---
 env = gym_super_mario_bros.make('SuperMarioBros-1-1-v0')
-env = JoypadSpace(env, COMPLEX_MOVEMENT)
+env = JoypadSpace(env, NO_RUN_MOVEMENT)
 env = apply_wrappers(env)
 
 env.render()
 env.unwrapped.viewer._window.set_size(550, 500)
 
-agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_space.n)
-agent.load_model('./Networks/model_eps_76000_old.pth')
-agent.epsilon = 0.15
 
-
-state = env.reset()
+stat = env.reset()
 
 # --- LOOP ---
 def map_keys():
@@ -53,7 +54,11 @@ def map_keys():
     NN = 'Key.cmd_r' in pressed_keys
 
     # --- combinaties ---
-    if right and jump and run:
+    if picture:
+        return 999
+    if NN:
+        return 998
+    elif right and jump and run:
         return 4  # right + A + B
     elif right and jump:
         return 2  # right + A
@@ -78,35 +83,38 @@ def map_keys():
     else:
         return 0  # NOOP
 
+
 def save_csv(rows, path):
     with open(path, "w", newline="") as f:
         writer = csv.writer(f)
-        writer.writerow(['step', 'action', 'reward', 'q_values'])  # header
+        writer.writerow(['step', 'action', 'reward','q_values'])  # header
         writer.writerows(rows)
 
+agent = Agent(input_dims=env.observation_space.shape, num_actions=env.action_space.n)
+agent.load_model('./Networks/model_eps_57000.pt')
+metadata = []
+
+pic = 22
 done = False
 total_reward = 0
 r = []
-
-metadata = []
-frame_nr = 0
 step = 0
-
 while not done:
-    q_values = agent.get_q_values(state)
+    action = map_keys()
 
-    frame_nr += 1
-    # action = map_keys()
-    action = agent.choose_action(state)
+    if action == 999:
+        # we want to save the state
+        last_frame = state
+        np.save(f"./recordings/human/state_{pic}.npy", last_frame)
 
-    # if action == 3:
-    #     action = 1
-    # # elif action == 4:
-    # #     action = 2
-    # elif action == 8:
-    #     action = 6
-    # # elif action == 9:
-    # #     actipn =7
+        # 2. Color image for presentation
+        color_frame = env.render(mode="rgb_array")
+        cv2.imwrite(f"./recordings/human/state_{pic}_color.png", cv2.cvtColor(color_frame, cv2.COLOR_RGB2BGR))
+        pic += 1
+        time.sleep(0.3)
+        action = 0
+
+
 
     state, reward, done, info     = env.step(action)
     reward /= 30
@@ -115,11 +123,12 @@ while not done:
     env.render()
     time.sleep(1/25)
 
-
+    q_values = agent.get_q_values(state)
     q_list = q_values[0].detach().cpu().tolist()
-    q_list = [round(q, 3) for q in q_list]
+    q_list = [round(q, 5) for q in q_list]
 
-    metadata.append((step, action, reward, q_list))
+    metadata.append(
+        (step, action, reward, q_list))
 
     step += 1
 
@@ -127,8 +136,7 @@ while not done:
         break
 
 env.close()
-
+print(f"minR: {min(r):.4f}, meanR: {sum(r)/len(r):.4f}, maxR: {max(r):.4f}")
+print('Your total reward is', total_reward)
 save_csv(metadata, "./replays/actions_with_info.csv")
-
-
-
+listener.stop()
