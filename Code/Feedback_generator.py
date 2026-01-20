@@ -1,0 +1,356 @@
+import csv
+
+NO_RUN_MOVEMENT = [
+    ["NOOP"],
+    ["right"],
+    ["right", "A"],
+    ["left"],
+    ["left", "A"],
+    ["A"],
+    ['down']
+]
+
+from Agent import Agent
+import pandas as pd
+from HelperFunctions import *
+
+import os
+import re
+import pandas as pd
+from copy import deepcopy
+from pathlib import Path
+
+action_dict = {i: a for i, a in enumerate(NO_RUN_MOVEMENT)}
+
+def action_gap(q):
+    q = np.array(q)
+    best = q.max()
+    second = np.partition(q, -2)[-2]
+    return best - second
+
+def idx_to_step(idx, df):
+    return df.iloc[idx].step
+
+def replay_user(metadata, agent):
+    agent.epsilon = 0.0
+    actions = metadata['action']
+    env = gym_super_mario_bros.make('SuperMarioBros-1-1-v0')
+    env = JoypadSpace(env, NO_RUN_MOVEMENT)
+    env = apply_wrappers(env)
+
+    q_lists = []
+    state = env.reset()
+
+    for action in actions:
+        if action > 20:
+            action = 0
+
+        q_values = agent.get_q_values(state)
+        q_list = q_values[0].detach().cpu().tolist()
+        q_list = [round(q, 5) for q in q_list]
+        q_lists.append(q_list)
+
+        state, reward, done, info = env.step(action)
+
+        if done:
+            q_values = agent.get_q_values(state)
+            q_list = q_values[0].detach().cpu().tolist()
+            q_list = [round(q, 5) for q in q_list]
+            q_lists.append(q_list)
+            break
+
+    metadata['q_list'] = pd.Series(q_lists)
+    metadata['value'] = metadata['q_list'].apply(max)
+    metadata['rolling_value'] = metadata['value'].rolling(window=11, center=True, min_periods=1).median()
+
+    metadata['SI'] = metadata['q_list'].apply(lambda q: max(q) - min(q))
+
+    metadata['MI'] = metadata.apply(
+        lambda r: max(r.q_list) - r.q_list[r.action],
+        axis=1
+    )
+
+    metadata['best_action'] = metadata['q_list'].apply(lambda q: int(np.argmax(q)))
+
+    metadata['AG'] = metadata['q_list'].apply(action_gap)
+
+    metadata['rank'] = metadata.apply(
+        lambda r: sorted(r.q_list, reverse=True).index(r.q_list[r.action]),
+        axis=1
+    )
+
+    data_clean = deepcopy(metadata[(metadata['action'] != 0) | (metadata['rank'] == 0)])
+    data_clean.reset_index(inplace=True, drop=True)
+
+    # Find he dicounted return at each step
+    rewards = data_clean['reward'].values
+    T = len(rewards)
+
+    discounted_return = np.zeros(T)
+    running_return = 0.0
+
+    for t in reversed(range(T)):
+        running_return = rewards[t] + 0.99 * running_return
+        discounted_return[t] = running_return
+
+    data_clean['discounted_return'] = discounted_return
+    data_clean['return gap'] = data_clean['rolling_value'] - data_clean['discounted_return']
+
+    return metadata, data_clean
+
+
+def write_explain_files(participant):
+    agent = Agent(input_dims=(4, 51, 84), num_actions=7)
+    agent.load_model('./Networks/model_eps_69000.pt')
+    agent.epsilon = 0.0
+
+    feedback_folder = f'./replays/Participant_{participant}'
+
+    for run in range(1, 4):
+        feedback_path = f'./replays/Participant_{participant}/run_{run}.csv'
+
+        metadata = pd.read_csv(feedback_path)
+        metadata, data_clean = replay_user(metadata, agent)
+        metadata.to_csv(feedback_folder + f"/run_{run}_enhanced.csv", index=False)
+        data_clean.to_csv(feedback_folder + f"/run_{run}_clean.csv", index=False)
+
+        RG_max = data_clean['return gap'].argmax()
+        proposed_action_step = idx_to_step(RG_max, data_clean)
+        actions = metadata['action'][:-1]
+
+        died = True
+        while died:
+            actions_before = actions[:proposed_action_step]
+            actions_after = actions[proposed_action_step:]
+
+            c=0
+            while died and (c < 3):
+                # Do n attempts to make a video, while the RL does not die
+                env, state = set_env_to_state(actions_before)
+                state_color = env.render(mode='rgb_array')
+                died = record_RL(env, state, agent, feedback_folder + f"/RL_replay_{run}.mp4", n_steps=50)
+                c += 1
+
+            if died:
+                # The agent could not reproduce a state where he did no die, that means this was a fatal state already (likely)
+                proposed_action_step -= 5
+                continue
+
+            env, state = set_env_to_state(actions_before)
+            state_color = env.render(mode='rgb_array')
+            state_gray_orig = np.dot(state_color[..., :3], [0.299, 0.587, 0.114]).astype(np.uint8)
+            state_gray = cv2.resize(state_gray_orig,(84, 84), interpolation=cv2.INTER_AREA)
+            img = np.array(state).copy()
+            saliency = explain_action(img, agent)
+            save_saliency_plot(feedback_folder + f'/human_replay_{run}.png', saliency, state_gray_orig)
+
+            row = data_clean.iloc[RG_max]
+            feedback = f"""
+                            <div style="font-size: 20px;">
+                            In this situation, you performed the following action: {action_dict[row['action']]} <br>
+                            The AI agent thinks you could have done {(100 / row['discounted_return'] * row['value']) - 100:.1f}% better than you did here.<br>
+                            In a similar situation, consider doing {action_dict[row['best_action']]} instead and see the video for what happens than. <br>
+                            </div>
+                        """
+
+            with open(f"{feedback_folder}/feedback_{run}.txt", "w", encoding="utf-8") as f:
+                f.write(feedback)
+
+            record_human(env, actions_after, out_path=feedback_folder + f"/human_replay_{run}.mp4", n_steps=50)
+
+
+def make_html(folder):
+    # Detecteer runs
+    runs = set()
+    for f in os.listdir(folder):
+        m = re.match(r"human_replay_(\d+)\.png", f)
+        if m:
+            runs.add(int(m.group(1)))
+
+    runs = sorted(runs)
+    print("Found runs:", runs)
+
+    html = """<!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>RL Feedback Report</title>
+        <style>
+            :root {
+                --bg: #f6f7f9;
+                --card: #ffffff;
+                --text: #1f2933;
+                --muted: #6b7280;
+                --accent: #2563eb;
+                --border: #e5e7eb;
+            }
+
+            body {
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+                margin: 0;
+                padding: 40px;
+                background: var(--bg);
+                color: var(--text);
+            }
+
+            h1 {
+                font-size: 36px;
+                margin-bottom: 30px;
+            }
+
+            h2 {
+                font-size: 24px;
+                margin: 0 0 20px 0;
+            }
+
+            h3 {
+                font-size: 18px;
+                margin: 0 0 12px 0;
+                color: var(--muted);
+            }
+
+            .episode {
+                background: var(--card);
+                border-radius: 12px;
+                padding: 24px 28px;
+                margin-bottom: 40px;
+                box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+                border: 1px solid var(--border);
+            }
+
+            .section {
+                margin-top: 24px;
+            }
+
+            .row {
+                display: flex;
+                gap: 32px;
+                flex-wrap: wrap;
+            }
+
+            video, img {
+                width: 480px;
+                max-width: 100%;
+                border-radius: 10px;
+                border: 1px solid var(--border);
+                background: #000;
+            }
+
+            .label {
+                font-weight: 600;
+                margin-bottom: 6px;
+            }
+
+            .feedback-box {
+                background: #f8fafc;
+                border-left: 4px solid var(--accent);
+                padding: 16px 18px;
+                border-radius: 8px;
+                margin-top: 12px;
+                font-size: 16px;
+            }
+    </style>
+
+    </head>
+    <body>
+    <h1>RL Feedback Report</h1>
+    """
+
+    for i in runs:
+        # Lees feedback HTML letterlijk in
+        feedback_file = folder + f"feedback_{i}.txt"
+        if os.path.exists(feedback_file):
+            with open(feedback_file, "r", encoding="utf-8") as f:
+                feedback_html = f.read()
+        else:
+            feedback_html = "<p><i>No feedback available.</i></p>"
+
+        html += f"""
+            <div class="episode">
+
+            <h2>Episode {i}</h2>
+
+            <div class="section">
+                <h3>Saliency map</h3>
+                <div class="row">
+                    <img src="human_replay_{i}.png">
+                </div>
+            </div>
+
+            <div class="section feedback-box">
+                {feedback_html}
+            </div>
+
+            <div class="section">
+                <h3>Replays</h3>
+                <div class="row replay-pair">
+                    <div>
+                        <div class="label">Human</div>
+                        <video src="human_replay_{i}.mp4" muted controls></video>
+                    </div>
+
+                    <div>
+                        <div class="label">RL Agent</div>
+                        <video src="RL_replay_{i}.mp4" muted controls></video>
+                    </div>
+                </div>
+            </div>
+
+            </div>
+    """
+
+    html += """
+    <script>
+    function setupPair(human, rl) {
+        let humanDone = false;
+        let rlDone = false;
+
+        function tryRestart() {
+            if (humanDone && rlDone) {
+                humanDone = false;
+                rlDone = false;
+                human.currentTime = 0;
+                rl.currentTime = 0;
+                human.play();
+                rl.play();
+            }
+        }
+
+        human.addEventListener("ended", () => {
+            humanDone = true;
+            tryRestart();
+        });
+
+        rl.addEventListener("ended", () => {
+            rlDone = true;
+            tryRestart();
+        });
+    }
+
+    window.addEventListener("load", () => {
+        const pairs = document.querySelectorAll(".replay-pair");
+
+        pairs.forEach(pair => {
+            const videos = pair.querySelectorAll("video");
+            const human = videos[0];
+            const rl = videos[1];
+
+            setupPair(human, rl);
+
+            Promise.all([human.play(), rl.play()]).catch(() => {
+                console.log("Autoplay blocked by browser policy");
+            });
+        });
+    });
+    </script>
+
+    </body>
+    </html>
+    """
+    with open(folder + f"rapport.html", "w", encoding="utf-8") as f:
+        f.write(html)
+
+
+participant = 1
+write_explain_files(participant=participant)
+make_html(folder=f"./replays/Participant_{participant}/")

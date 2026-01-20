@@ -164,7 +164,7 @@ def record_human(env, actions, out_path, fps=15, n_steps=None):
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
     writer = cv2.VideoWriter(out_path, fourcc, fps, (w, h))
 
-    for _ in range(50):
+    for _ in range(5):
         frame = env.render(mode="rgb_array")
         writer.write(cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
 
@@ -177,13 +177,15 @@ def record_human(env, actions, out_path, fps=15, n_steps=None):
     env.close()
 
 def record_RL(env, state, agent, out_path, fps=15, n_steps=1e8):
+    agent.epsilon = 0.05
+    died = False
     frame = env.render(mode="rgb_array")
     h, w, _ = frame.shape
 
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
     writer = cv2.VideoWriter(out_path, fourcc, fps, (w, h))
 
-    for _ in range(50):
+    for _ in range(5):
         frame = env.render(mode="rgb_array")
         writer.write(cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
 
@@ -194,11 +196,15 @@ def record_RL(env, state, agent, out_path, fps=15, n_steps=1e8):
         frame = env.render(mode="rgb_array")
         writer.write(cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
 
-        state, _, done, _ = env.step(action)
+        state, _, done, info = env.step(action)
         if done:
+            if not info['flag_get']:
+                died = True
             break
 
     writer.release()
+
+    return died
 
 def blur_patch(state, x, y, patch_size=20, k=5):
     s = state.copy()
@@ -210,7 +216,6 @@ def blur_patch(state, x, y, patch_size=20, k=5):
         s[f, max(int(y-patch_size/2), 0):min(int(y+patch_size/2), 84),
         max(int(x-patch_size/2), 0):min(int(x+patch_size/2), 84)] = blurred
     return s
-
 
 
 def get_saliency(q, q_p, a_star):
@@ -266,6 +271,8 @@ def explain_action(img, agent, a_star=None):
 
 def save_saliency_plot(path, saliency, gameframe):
     import matplotlib.pyplot as plt
+
+    saliency = cv2.resize(saliency, (gameframe.shape[1], gameframe.shape[0]))
 
     plt.figure(figsize=(6, 6))
     plt.imshow(gameframe, cmap='gray', interpolation='nearest')
