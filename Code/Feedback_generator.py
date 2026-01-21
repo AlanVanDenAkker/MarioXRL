@@ -13,6 +13,8 @@ NO_RUN_MOVEMENT = [
 from Agent import Agent
 import pandas as pd
 from HelperFunctions import *
+from user_params import *
+from DQN import Surrogate
 
 import os
 import re
@@ -104,19 +106,22 @@ def write_explain_files(participant):
     agent.load_model('./Networks/model_eps_69000.pt')
     agent.epsilon = 0.0
 
+    surrogate = Surrogate()
+    surrogate.load_state_dict(torch.load('./Networks/Surrogate_model.pth', map_location='cpu'))
+
     feedback_folder = f'./replays/Participant_{participant}'
 
-    for run in range(1, 4):
-        feedback_path = f'./replays/Participant_{participant}/run_{run}.csv'
+    for run in range(1, nr_runs + 1):
+        feedback_path = f'./replays/Participant_{participant}/first_round/run_{run}.csv'
 
         metadata = pd.read_csv(feedback_path)
         metadata, data_clean = replay_user(metadata, agent)
-        metadata.to_csv(feedback_folder + f"/run_{run}_enhanced.csv", index=False)
-        data_clean.to_csv(feedback_folder + f"/run_{run}_clean.csv", index=False)
+        metadata.to_csv(feedback_folder + f"/first_round/run_{run}_enhanced.csv", index=False)
+        data_clean.to_csv(feedback_folder + f"/first_round/run_{run}_clean.csv", index=False)
 
         RG_max = data_clean['return gap'].argmax()
         proposed_action_step = idx_to_step(RG_max, data_clean)
-        actions = metadata['action'][:-1]
+        actions = metadata['action']
 
         died = True
         while died:
@@ -128,7 +133,7 @@ def write_explain_files(participant):
                 # Do n attempts to make a video, while the RL does not die
                 env, state = set_env_to_state(actions_before)
                 state_color = env.render(mode='rgb_array')
-                died = record_RL(env, state, agent, feedback_folder + f"/RL_replay_{run}.mp4", n_steps=50)
+                died = record_RL(env, state, agent, feedback_folder + f"/first_round/RL_replay_{run}.mp4", n_steps=100)
                 c += 1
 
             if died:
@@ -139,10 +144,10 @@ def write_explain_files(participant):
             env, state = set_env_to_state(actions_before)
             state_color = env.render(mode='rgb_array')
             state_gray_orig = np.dot(state_color[..., :3], [0.299, 0.587, 0.114]).astype(np.uint8)
-            state_gray = cv2.resize(state_gray_orig,(84, 84), interpolation=cv2.INTER_AREA)
-            img = np.array(state).copy()
-            saliency = explain_action(img, agent)
-            save_saliency_plot(feedback_folder + f'/human_replay_{run}.png', saliency, state_gray_orig)
+            a_star = actions[proposed_action_step]
+            a_star = agent.get_q_values(state).squeeze().argmax().cpu().item()
+            saliency = explain_action(state_gray_orig, surrogate, a_star)
+            save_saliency_plot(feedback_folder + f'/first_round/human_replay_{run}.png', saliency, state_gray_orig)
 
             row = data_clean.iloc[RG_max]
             feedback = f"""
@@ -153,16 +158,15 @@ def write_explain_files(participant):
                             </div>
                         """
 
-            with open(f"{feedback_folder}/feedback_{run}.txt", "w", encoding="utf-8") as f:
+            with open(f"{feedback_folder}/first_round/feedback_{run}.txt", "w", encoding="utf-8") as f:
                 f.write(feedback)
 
-            record_human(env, actions_after, out_path=feedback_folder + f"/human_replay_{run}.mp4", n_steps=50)
-
+            record_human(env, actions_after, out_path=feedback_folder + f"/first_round/human_replay_{run}.mp4", n_steps=100)
 
 def make_html(folder):
     # Detecteer runs
     runs = set()
-    for f in os.listdir(folder):
+    for f in os.listdir(folder + "/first_round"):
         m = re.match(r"human_replay_(\d+)\.png", f)
         if m:
             runs.add(int(m.group(1)))
@@ -170,95 +174,95 @@ def make_html(folder):
     runs = sorted(runs)
     print("Found runs:", runs)
 
-    html = """<!DOCTYPE html>
+    html = f"""<!DOCTYPE html>
     <html lang="en">
     <head>
         <meta charset="UTF-8">
-        <title>RL Feedback Report</title>
+        <title>RL Feedback Report for {nick_name}</title>
         <style>
-            :root {
+            :root {{
                 --bg: #f6f7f9;
                 --card: #ffffff;
                 --text: #1f2933;
                 --muted: #6b7280;
                 --accent: #2563eb;
                 --border: #e5e7eb;
-            }
+            }}
 
-            body {
+            body {{
                 font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
                 margin: 0;
                 padding: 40px;
                 background: var(--bg);
                 color: var(--text);
-            }
+            }}
 
-            h1 {
+            h1 {{
                 font-size: 36px;
                 margin-bottom: 30px;
-            }
+            }}
 
-            h2 {
+            h2 {{
                 font-size: 24px;
                 margin: 0 0 20px 0;
-            }
+            }}
 
-            h3 {
+            h3 {{
                 font-size: 18px;
                 margin: 0 0 12px 0;
                 color: var(--muted);
-            }
+            }}
 
-            .episode {
+            .episode {{
                 background: var(--card);
                 border-radius: 12px;
                 padding: 24px 28px;
                 margin-bottom: 40px;
                 box-shadow: 0 8px 24px rgba(0,0,0,0.06);
                 border: 1px solid var(--border);
-            }
+            }}
 
-            .section {
+            .section {{
                 margin-top: 24px;
-            }
+            }}
 
-            .row {
+            .row {{
                 display: flex;
                 gap: 32px;
                 flex-wrap: wrap;
-            }
+            }}
 
-            video, img {
+            video, img {{
                 width: 480px;
                 max-width: 100%;
                 border-radius: 10px;
                 border: 1px solid var(--border);
                 background: #000;
-            }
+            }}
 
-            .label {
+            .label {{
                 font-weight: 600;
                 margin-bottom: 6px;
-            }
+            }}
 
-            .feedback-box {
+            .feedback-box {{
                 background: #f8fafc;
                 border-left: 4px solid var(--accent);
                 padding: 16px 18px;
                 border-radius: 8px;
                 margin-top: 12px;
                 font-size: 16px;
-            }
+            }}
     </style>
 
     </head>
     <body>
-    <h1>RL Feedback Report</h1>
+    <h1>RL Feedback Report for {nick_name}</h1>
     """
 
     for i in runs:
         # Lees feedback HTML letterlijk in
-        feedback_file = folder + f"feedback_{i}.txt"
+        feedback_file = folder + f"/first_round/feedback_{i}.txt"
         if os.path.exists(feedback_file):
             with open(feedback_file, "r", encoding="utf-8") as f:
                 feedback_html = f.read()
@@ -273,7 +277,7 @@ def make_html(folder):
             <div class="section">
                 <h3>Saliency map</h3>
                 <div class="row">
-                    <img src="human_replay_{i}.png">
+                    <img src="first_round/human_replay_{i}.png">
                 </div>
             </div>
 
@@ -286,12 +290,12 @@ def make_html(folder):
                 <div class="row replay-pair">
                     <div>
                         <div class="label">Human</div>
-                        <video src="human_replay_{i}.mp4" muted controls></video>
+                        <video src="first_round/human_replay_{i}.mp4" muted controls></video>
                     </div>
 
                     <div>
                         <div class="label">RL Agent</div>
-                        <video src="RL_replay_{i}.mp4" muted controls></video>
+                        <video src="first_round/RL_replay_{i}.mp4" muted controls></video>
                     </div>
                 </div>
             </div>
@@ -350,7 +354,6 @@ def make_html(folder):
     with open(folder + f"rapport.html", "w", encoding="utf-8") as f:
         f.write(html)
 
-
-participant = 1
-write_explain_files(participant=participant)
-make_html(folder=f"./replays/Participant_{participant}/")
+if __name__ == "__main__":
+    write_explain_files(participant=nick_name)
+    make_html(folder=f"./replays/Participant_{nick_name}/")

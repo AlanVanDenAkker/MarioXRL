@@ -15,11 +15,11 @@ NO_RUN_MOVEMENT = [
     ['down']
 ]
 action_dict = {i: a for i, a in enumerate(NO_RUN_MOVEMENT)}
+from user_params import *
+from Feedback_generator import write_explain_files, make_html
 
-participant = 1
-nr_runs = 3
-
-feedback_folder = f'./replays/Participant_{participant}'
+feedback_folder = f'./replays/Participant_{nick_name}'
+register_nickname() # Check if nick name is already taken.
 
 controller = PSMarioController()
 
@@ -39,14 +39,16 @@ def save_csv(rows, path):
         writer.writerow(['step', 'action', 'reward'])  # header
         writer.writerows(rows)
 
+run=0
+while run < nr_runs:
 
-
-for run in range(nr_runs):
 
     if not os.path.exists(feedback_folder):
         os.mkdir(feedback_folder)
+    if not os.path.exists(feedback_folder + '/first_round'):
+        os.mkdir(feedback_folder + '/first_round')
 
-    feedback_path = f'./replays/Participant_{participant}/run_{run+1}.csv'
+    feedback_path = f'./replays/Participant_{nick_name}/first_round/run_{run+1}.csv'
 
     state = env.reset()
 
@@ -56,9 +58,10 @@ for run in range(nr_runs):
 
     metadata = []
     step = 0
+    action = 0
 
     while not done:
-        action = controller.get_action()
+        action = controller.get_action(action)
 
         state, reward, done, info = env.step(action)
         if action in [2, 4, 5]:
@@ -74,8 +77,26 @@ for run in range(nr_runs):
 
         step += 1
 
-    save_csv(metadata, feedback_path)
-    env.reset()
+    print(f'Nr. of points achieved: {total_reward:.1f}.')
+    while True:
+        action = controller.get_action()
+        if action == 996:
+            # We save the data and go to the next run
+            save_csv(metadata, feedback_path)
+            env.reset()
+            time.sleep(1)
+            run += 1
+            break
+        elif action == 997:
+            # We flush the episode, he user does not want feedback here
+            env.reset()
+            time.sleep(1)
+            break
+        time.sleep(0.01) # Otherwise the while loop might be overusing:)
+
+
+write_explain_files(participant=nick_name)
+make_html(folder=f"./replays/Participant_{nick_name}/")
 
 env.close()
 

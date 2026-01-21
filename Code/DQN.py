@@ -54,6 +54,19 @@ class AgentNN(nn.Module):
         return sum(p.numel() for p in self.parameters())
 
 
+class Surrogate(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.fc = nn.Sequential(
+                nn.Flatten(),
+                nn.Linear(15 * 10 * 10, 64),
+                nn.ReLU(),
+                nn.Linear(64, 7)
+            )
+
+    def forward(self, x):
+        return self.fc(x)
+
 class MarioEncoder(nn.Module):
     def __init__(self, input_shape):
         super().__init__()

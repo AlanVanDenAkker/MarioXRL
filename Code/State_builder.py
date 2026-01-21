@@ -22,27 +22,31 @@ category_map = {
     'fire_flour': 9,
     'shell': 10,
     'coin':  11,
-    'flag': 12,
-    'ground': 13,
+    'star': 12,
+    'flag': 13,
+    'ground': 14
 }
 
-priority = ['ground', 'block', 'pipe', 'coin', 'question', 'shell', 'big_mushroom', 'fire_flour', 'schildpad', 'mushroom', 'flag', 'big_mario', 'fire_mario', 'mario']
+priority = ['ground', 'block', 'pipe', 'coin', 'star', 'question', 'shell', 'big_mushroom', 'fire_flour', 'schildpad', 'mushroom', 'flag', 'fire_mario', 'mario', 'big_mario']
 
 
 thresholds = {
-    "mushroom": 0.5,
-    "mario1": 0.5,
-    "mario2": 0.5,
-    "mario3": 0.5,
-    "mario4": 0.5,
-    "mario5": 0.5,
-    "mario6": 0.5,
-    "mario7": 0.5,
-    "mario8": 0.5,
-    "mario9": 0.7,
-    "mario10": 0.7,
-    "question1": 0.5,
-    "question2": 0.5,
+    "mushroom1": 0.7,
+    "mushroom2": 0.8,
+    "mario1": 0.8,
+    "mario2": 0.8,
+    "mario3": 0.8,
+    "mario4": 0.8,
+    "mario5": 0.8,
+    "mario6": 0.8,
+    "mario7": 0.8,
+    "mario8": 0.8,
+    "mario9": 0.8,
+    "mario10": 0.8,
+    "mario11": 0.8,
+    "mario12": 0.8,
+    "question1": 0.6,
+    "question2": 0.6,
     "pipe":      0.8,
     "ground1":    0.8,
     "ground2":    0.8,
@@ -65,8 +69,11 @@ thresholds = {
     "flag": 0.8,
     "schildpad1": 0.8,
     "schildpad2": 0.8,
+    "schildpad3": 0.8,
+    "schildpad4": 0.8,
     "shell": 0.8,
-    "coin": 0.8
+    "coin": 0.8,
+    "star": 0.7
 }
 
 templates = {}

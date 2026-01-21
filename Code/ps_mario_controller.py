@@ -33,9 +33,9 @@ class PSMarioController:
 
         return True
 
-    def get_action(self):
+    def get_action(self, prev_action=0):
         if not self._check_connection():
-            return 0  # NOOP
+            return prev_action # Play the prev action
 
         try:
             pygame.event.pump()
@@ -46,6 +46,10 @@ class PSMarioController:
             cheat_button_1 = self.joy.get_button(4)
             cheat_button_2 = self.joy.get_button(6)
             cheat_button_3 = self.joy.get_button(10)
+            options = self.joy.get_button(6)
+            next_eps = self.joy.get_button(14)
+            flush = self.joy.get_button(12)
+
             if x > 0.5 and jump:
                 return 2
             elif x > 0.5:
@@ -58,6 +62,10 @@ class PSMarioController:
                 return 5
             elif down:
                 return 6
+            elif options and next_eps:
+                return 996
+            elif options and flush:
+                return 997
             elif cheat_button_1 and cheat_button_2 and cheat_button_3:
                 return 998
             else:
