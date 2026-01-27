@@ -14,6 +14,8 @@ from statistics import median
 from wrappers import apply_wrappers
 import torch
 
+from State_builder import make_state
+
 NO_RUN_MOVEMENT = [
     ["NOOP"],
     ["right"],
@@ -177,6 +179,8 @@ def record_human(env, actions, out_path, fps=15, n_steps=None):
     env.close()
 
 def record_RL(env, state, agent, out_path, fps=15, n_steps=1e8):
+    agent.epsilon = 0.05
+    died = False
     frame = env.render(mode="rgb_array")
     h, w, _ = frame.shape
 
@@ -194,11 +198,15 @@ def record_RL(env, state, agent, out_path, fps=15, n_steps=1e8):
         frame = env.render(mode="rgb_array")
         writer.write(cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
 
-        state, _, done, _ = env.step(action)
+        state, _, done, info = env.step(action)
         if done:
+            if not info['flag_get']:
+                died = True
             break
 
     writer.release()
+
+    return died
 
 def blur_patch(state, x, y, patch_size=20, k=5):
     s = state.copy()
@@ -211,6 +219,12 @@ def blur_patch(state, x, y, patch_size=20, k=5):
         max(int(x-patch_size/2), 0):min(int(x+patch_size/2), 84)] = blurred
     return s
 
+
+def make_x(img):
+    x = torch.from_numpy(img).long()
+    x = torch.nn.functional.one_hot(x, num_classes=15)
+    x = x.permute(2, 0, 1).float().unsqueeze(0)
+    return x
 
 
 def get_saliency(q, q_p, a_star):
@@ -226,46 +240,49 @@ def get_saliency(q, q_p, a_star):
     return S_f
 
 
-def explain_action(img, agent, a_star=None):
-    observation = img
-    # observation = torch.tensor(observation, dtype=torch.float32).unsqueeze(0)
+def explain_action(state_gray_orig, surrogate, a_star):
+    img, _ = make_state(state_gray_orig)
 
+    # Make a prediction for the q_values from the surrogate state
+    x = make_x(img)
 
-    # Find original observation and q_values
     with torch.no_grad():
-        q = agent.get_q_values(observation).squeeze()
-    if a_star is None:
-        a_star = q.argmax().item()
+        q = surrogate(x).squeeze()
 
-    # Initialize saliency map
-    saliency = np.zeros(shape=(51, 84), dtype=np.float32)
+    # Init saliency and find coors where non zero blocks are
+    saliency = np.zeros((10, 10))
+    coords = np.argwhere(img[:9] != 0)
 
-    for x in range(84):
-        for y in range(51):
-            x_img = x * 1;
-            y_img = y * 1
+    for coor in coords:
+        c = tuple(coor)
+        img_copy = np.copy(img)
+        img_copy[c] = 0.
+        x_copy = make_x(img_copy)
+        with torch.no_grad():
+            q_p = surrogate(x_copy).squeeze()
 
-            # Blur and transform a path
-            perturbed_state = blur_patch(img, patch_size=10, x=x_img, y=y_img, k=7)
-            perturbed_state = torch.tensor(perturbed_state, dtype=torch.float32).unsqueeze(0)
+        saliency[c] = get_saliency(q, q_p, a_star)
 
-            # FInd the new q-values
-            with torch.no_grad():
-                q_p = agent.get_q_values(perturbed_state.squeeze()).squeeze()
+    coords = np.argwhere(img[9:10] != 14)
+    coords[:, 0] += 9
 
-            S_f = get_saliency(q, q_p, a_star)
-            saliency[y, x] = S_f
+    for coor in coords:
+        c = tuple(coor)
+        img_copy = np.copy(img)
+        img_copy[c] = 14.
+        x_copy = make_x(img_copy)
+        with torch.no_grad():
+            q_p = surrogate(x_copy).squeeze()
 
-    saliency = np.array(Image.fromarray(saliency).resize((84, 51), Image.NEAREST))
+        saliency[c] = get_saliency(q, q_p, a_star)
 
-    full_saliency = np.zeros((84, 84), dtype=np.float32)
-    full_saliency[25:76, :] = saliency
-
-    return full_saliency
+    return saliency
 
 
 def save_saliency_plot(path, saliency, gameframe):
     import matplotlib.pyplot as plt
+
+    saliency = cv2.resize(saliency, (gameframe.shape[1], gameframe.shape[0]))
 
     plt.figure(figsize=(6, 6))
     plt.imshow(gameframe, cmap='gray', interpolation='nearest')
