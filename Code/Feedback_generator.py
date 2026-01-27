@@ -22,7 +22,14 @@ import pandas as pd
 from copy import deepcopy
 from pathlib import Path
 
-action_dict = {i: a for i, a in enumerate(NO_RUN_MOVEMENT)}
+action_dict = {0: 'Do nothing',
+ 1: 'Go right',
+ 2: 'Go right and jump',
+ 3: 'Go left',
+ 4: 'Go left and jump',
+ 5: 'Jump',
+ 6: 'Go down'}
+
 
 def action_gap(q):
     q = np.array(q)
@@ -108,6 +115,7 @@ def write_explain_files(participant):
 
     surrogate = Surrogate()
     surrogate.load_state_dict(torch.load('./Networks/Surrogate_model.pth', map_location='cpu'))
+    surrogate.eval()
 
     feedback_folder = f'./replays/Participant_{participant}'
 
@@ -149,14 +157,43 @@ def write_explain_files(participant):
             saliency = explain_action(state_gray_orig, surrogate, a_star)
             save_saliency_plot(feedback_folder + f'/first_round/human_replay_{run}.png', saliency, state_gray_orig)
 
-            row = data_clean.iloc[RG_max]
-            feedback = f"""
-                            <div style="font-size: 20px;">
-                            In this situation, you performed the following action: {action_dict[row['action']]} <br>
-                            The AI agent thinks you could have done {(100 / row['discounted_return'] * row['value']) - 100:.1f}% better than you did here.<br>
-                            In a similar situation, consider doing {action_dict[row['best_action']]} instead and see the video for what happens than. <br>
-                            </div>
-                        """
+            # row = data_clean.iloc[RG_max]
+            row = data_clean[data_clean['step'] > proposed_action_step].iloc[0]
+            severity_score = (row['value'] - row['discounted_return']) / row['value'] * 100
+
+            if row['action'] != row['best_action']:
+                feedback = f"""
+                                <div style="font-size: 20px;">
+                                In this situation, you performed the following action: '{action_dict[row['action']]}' <br>
+                                The AI agent thinks you could have done {severity_score:.1f}% better than you did here.<br>
+                                In a similar situation, consider performing the action '{action_dict[row['best_action']]}' instead, and see the video for what happens then. <br>
+                                </div>
+                            """
+            else:
+                try:
+                    i = 1
+                    while True:
+                        row_action = data_clean.iloc[proposed_action_step + i]
+                        if row_action['action'] != row_action['best_action']:
+                            best_action = action_dict[row_action['best_action']]
+                            break
+                        i += 1
+
+                    feedback = f"""
+                                    <div style="font-size: 20px;">
+                                    In this situation, you performed the following action: '{action_dict[row_action['action']]}' <br>
+                                    The AI agent thinks you could have done {severity_score:.1f}% better than you did here.<br>
+                                    In a similar situation, consider performing the action '{best_action}' instead, and see the video for what happens then. <br>
+                                    </div>
+                                """
+                except Exception as e:
+                    feedback = f"""
+                                    <div style="font-size: 20px;">
+                                    In this situation, you performed the following action: '{action_dict[row['action']]}' <br>
+                                    The AI agent thinks you could have done {severity_score:.1f}% better than you did here.<br>
+                                    Watch the videos below and see what you can improve. <br>
+                                    </div>
+                                """
 
             with open(f"{feedback_folder}/first_round/feedback_{run}.txt", "w", encoding="utf-8") as f:
                 f.write(feedback)

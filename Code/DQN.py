@@ -58,11 +58,12 @@ class Surrogate(nn.Module):
     def __init__(self):
         super().__init__()
         self.fc = nn.Sequential(
-                nn.Flatten(),
-                nn.Linear(15 * 10 * 10, 64),
-                nn.ReLU(),
-                nn.Linear(64, 7)
-            )
+            nn.Flatten(),
+            nn.Linear(15 * 10 * 10, 64),
+            nn.ReLU(),
+            nn.Dropout(p=0.1),
+            nn.Linear(64, 7)
+        )
 
     def forward(self, x):
         return self.fc(x)

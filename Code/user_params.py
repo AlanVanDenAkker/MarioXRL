@@ -1,12 +1,12 @@
 
 
 # Indicate the nickname by which the participant likes to correspond to the researcher.
-nick_name = 'Alan'
+nick_name = 'Jordy2'
 
 # Indicate how many round this user will play.
-nr_runs = 3
+nr_runs = 4
 
-# Indicate whether someone i part of the control group
+# Indicate whether someone is part of the control group
 control = False
 
 NickName_txt_path = './replays/NickName.txt'
