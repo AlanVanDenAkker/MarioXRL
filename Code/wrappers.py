@@ -29,8 +29,7 @@ def apply_wrappers(env):
     env = SkipFrame(env, skip=4)
     env = ResizeObservation(env, shape=84)
     env = GrayScaleObservation(env)
-    env = SliceObs(env)
     env = FrameStack(env, num_stack=4, lz4_compress=True)
-    env = TimeLimit(env, max_episode_steps=5000)
+    env = TimeLimit(env, max_episode_steps=2000)
     return env
 

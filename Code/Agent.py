@@ -14,6 +14,7 @@ class Agent:
         self.num_actions = num_actions
         self.learn_step_counter = 0
         self.epsilon = 1.0
+        self.decay = 0.9999995
         self.lr0 = 0.00025
         self.H = 2_000_000
         self.gamma = 0.99
@@ -51,6 +52,8 @@ class Agent:
     def get_q_values(self, observation):
         observation = torch.tensor(np.array(observation), dtype=torch.float32).unsqueeze(0) \
             .to(self.online_network.device)
+        with torch.no_grad():
+            q_values = self.online_network(observation)
         return self.online_network(observation)
 
     def get_state_importance(self, observation):
@@ -96,7 +99,7 @@ class Agent:
         if isinstance(checkpoint, dict) and "online_state_dict" in checkpoint:
             self.online_network.load_state_dict(checkpoint["online_state_dict"])
             self.target_network.load_state_dict(checkpoint["target_state_dict"])
-            self.optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
+            # self.optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
             # self.scheduler.load_state_dict(checkpoint["scheduler_state_dict"])
             self.learn_step_counter = checkpoint.get("learn_step_counter", self.learn_step_counter)
 
@@ -107,6 +110,9 @@ class Agent:
 
     def parameter_std(self):
         return torch.cat([p.data.flatten() for p in self.online_network.parameters()]).std().item()
+
+    def decay_epsilon(self):
+        self.epsilon = max(self.epsilon * self.decay, 0.05)
 
     def optimize_model(self):
         if len(self.replay_buffer) < self.batch_size:
@@ -149,3 +155,4 @@ class Agent:
         self.optimizer.step()
         self.scheduler.step()
         self.learn_step_counter += 1
+        self.decay_epsilon()

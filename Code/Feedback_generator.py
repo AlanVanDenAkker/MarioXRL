@@ -109,8 +109,8 @@ def replay_user(metadata, agent):
 
 
 def write_explain_files(participant):
-    agent = Agent(input_dims=(4, 51, 84), num_actions=7)
-    agent.load_model('./Networks/model_eps_69000.pt')
+    agent = Agent(input_dims=(4, 84, 84), num_actions=7)
+    agent.load_model('./Networks/bestanden_run_2/model_eps_65000.pt')
     agent.epsilon = 0.0
 
     surrogate = Surrogate()

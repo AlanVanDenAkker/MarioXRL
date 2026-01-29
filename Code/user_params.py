@@ -1,7 +1,7 @@
 
 
 # Indicate the nickname by which the participant likes to correspond to the researcher.
-nick_name = 'None'
+nick_name = 'Alan2'
 
 # Indicate how many round this user will play.
 nr_runs = 4
