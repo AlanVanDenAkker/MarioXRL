@@ -33,7 +33,7 @@ env = gym_super_mario_bros.make('SuperMarioBros-1-1-v0')
 env = JoypadSpace(env, NO_RUN_MOVEMENT)
 env = apply_wrappers(env)
 
-agent = Agent(input_dims=(4, 51, 84), num_actions=env.action_space.n)
+agent = Agent(input_dims=(4, 84, 84), num_actions=env.action_space.n)
 
 print(agent.device)
 print(agent.online_network.device)
@@ -51,8 +51,6 @@ while eps < nr_eps:
     nstep_buf.clear()
 
     eps_reward = 0.0
-
-    agent.epsilon = max(0.999945**eps, 0.05)
 
     while not done:
         action = agent.choose_action(state)
@@ -109,7 +107,7 @@ while eps < nr_eps:
         test_env = JoypadSpace(test_env, NO_RUN_MOVEMENT)
         test_env = apply_wrappers(test_env)
 
-        test_agent = Agent(input_dims=(4, 51, 84), num_actions=test_env.action_space.n)
+        test_agent = Agent(input_dims=(4, 84, 84), num_actions=test_env.action_space.n)
         test_agent.online_network.load_state_dict(agent.online_network.state_dict())
 
         test_reward = run_eps_zero(test_env, test_agent)

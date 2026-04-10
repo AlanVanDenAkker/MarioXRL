@@ -20,10 +20,6 @@ class SkipFrame(Wrapper):
         return next_state, total_reward, done, info
 
 
-class SliceObs(ObservationWrapper):
-    def observation(self, obs):
-        return obs[25:76, :]
-
 
 def apply_wrappers(env):
     env = SkipFrame(env, skip=4)

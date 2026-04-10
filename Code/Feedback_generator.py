@@ -158,7 +158,7 @@ def write_explain_files(participant):
             save_saliency_plot(feedback_folder + f'/first_round/human_replay_{run}.png', saliency, state_gray_orig)
 
             # row = data_clean.iloc[RG_max]
-            row = data_clean[data_clean['step'] > proposed_action_step].iloc[0]
+            row = data_clean[data_clean['step'] >= proposed_action_step].iloc[0]
             severity_score = (row['value'] - row['discounted_return']) / row['value'] * 100
 
             if row['action'] != row['best_action']:
