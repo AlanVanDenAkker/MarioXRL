@@ -44,9 +44,7 @@ def make_html(INPUT_DIR = "./replays", OUTPUT_HTML = "./report.html"):
 
     files = sorted(os.listdir(INPUT_DIR))
 
-    # -------------------------
     # Images
-    # -------------------------
     images = [f for f in files if f.endswith(".png")]
 
     if images:
@@ -62,9 +60,7 @@ def make_html(INPUT_DIR = "./replays", OUTPUT_HTML = "./report.html"):
 
     html.append(feedback)
 
-    # -------------------------
     # Video section
-    # -------------------------
     videos = []
     if "human_replay.mp4" in files:
         videos.append("human_replay.mp4")
@@ -82,9 +78,7 @@ def make_html(INPUT_DIR = "./replays", OUTPUT_HTML = "./report.html"):
             """)
         html.append("</div>")
 
-    # -------------------------
     # CSV tables
-    # -------------------------
     csvs = [f for f in files if f.endswith(".csv")]
 
     for csv in csvs:
@@ -92,9 +86,7 @@ def make_html(INPUT_DIR = "./replays", OUTPUT_HTML = "./report.html"):
         html.append(f"<h2>{csv}</h2>")
         html.append(df.to_html(index=False, border=0))
 
-    # -------------------------
     # Video synchronisatie (JavaScript)
-    # -------------------------
     html.append("""
     <script>
     const human = document.getElementById("human_replay_mp4");

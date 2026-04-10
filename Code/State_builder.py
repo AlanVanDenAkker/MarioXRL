@@ -1,3 +1,7 @@
+"""
+In this file, the simpel image, as described in the thesis, is being build, based upon templates and correlation.
+"""
+
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt

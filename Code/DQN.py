@@ -40,6 +40,7 @@ class AgentNN(nn.Module):
 
 
     def _get_conv_out(self, shape):
+        # Get the shape of the output from the images, to automaticly the input for linear layers
         o = self.conv_layers(torch.zeros(1, *shape))
         return int(np.prod(o.size()))
 
@@ -55,6 +56,7 @@ class AgentNN(nn.Module):
 
 
 class Surrogate(nn.Module):
+    # The surrogate model, trained to imitate the Agent network, predicting Q-values form a generated simpel image
     def __init__(self):
         super().__init__()
         self.fc = nn.Sequential(
@@ -69,6 +71,14 @@ class Surrogate(nn.Module):
         return self.fc(x)
 
 class MarioEncoder(nn.Module):
+    # The Mario encoder comes from a previous run, follwing almost the same structure as:
+
+    # Sourish Kundu.Super-mario-bros-rl (commit b9eb49d), 2023. GitHub repository;
+    # last updated 2023 - 12 - 14.
+
+    # This run had no diverse starts, and more actions like running. To speed up learning we only load the conv layers of this model.
+    # We checked for overftting in these layers, which was not the case. the lr in the agent will be 0.3 * lr
+
     def __init__(self, input_shape):
         super().__init__()
 
