@@ -20,17 +20,12 @@ class SkipFrame(Wrapper):
         return next_state, total_reward, done, info
 
 
-class SliceObs(ObservationWrapper):
-    def observation(self, obs):
-        return obs[25:76, :]
-
 
 def apply_wrappers(env):
     env = SkipFrame(env, skip=4)
     env = ResizeObservation(env, shape=84)
     env = GrayScaleObservation(env)
-    env = SliceObs(env)
     env = FrameStack(env, num_stack=4, lz4_compress=True)
-    env = TimeLimit(env, max_episode_steps=5000)
+    env = TimeLimit(env, max_episode_steps=2000)
     return env
 

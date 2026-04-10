@@ -1,10 +1,10 @@
 
 
 # Indicate the nickname by which the participant likes to correspond to the researcher.
-nick_name = 'None'
+nick_name = 'Alan5'
 
 # Indicate how many round this user will play.
-nr_runs = 4
+nr_runs = 2
 
 # Indicate whether someone is part of the control group
 control = False

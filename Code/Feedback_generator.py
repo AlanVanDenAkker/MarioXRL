@@ -109,8 +109,8 @@ def replay_user(metadata, agent):
 
 
 def write_explain_files(participant):
-    agent = Agent(input_dims=(4, 51, 84), num_actions=7)
-    agent.load_model('./Networks/model_eps_69000.pt')
+    agent = Agent(input_dims=(4, 84, 84), num_actions=7)
+    agent.load_model('./Networks/bestanden_run_2/model_eps_65000.pt')
     agent.epsilon = 0.0
 
     surrogate = Surrogate()
@@ -158,7 +158,7 @@ def write_explain_files(participant):
             save_saliency_plot(feedback_folder + f'/first_round/human_replay_{run}.png', saliency, state_gray_orig)
 
             # row = data_clean.iloc[RG_max]
-            row = data_clean[data_clean['step'] > proposed_action_step].iloc[0]
+            row = data_clean[data_clean['step'] >= proposed_action_step].iloc[0]
             severity_score = (row['value'] - row['discounted_return']) / row['value'] * 100
 
             if row['action'] != row['best_action']:

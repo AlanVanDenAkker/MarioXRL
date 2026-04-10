@@ -6,6 +6,7 @@ import cv2
 import gym_super_mario_bros
 # import matplotlib.pyplot as plt
 from PIL import Image
+import time
 
 import torch.nn.functional as F
 from nes_py.wrappers import JoypadSpace
@@ -69,35 +70,58 @@ def save_step_data(episode, step, state, color_image, importance, q_values=None,
         "q_values": q_values_serializable
     }
 
-def init_env(env):
+def init_env(env, loc = None):
     state = env.reset()
     actions = []
 
-    rd_nr = random.random()
+    if loc is None:
+        rd_nr = random.random()
+    else:
+        rd_nr = 2.0
 
-    if rd_nr < 0.05:
+    if rd_nr < 0.05 or loc == "pipes":
         actions = pipes
-    elif rd_nr < 0.08:
+        where_init = "pipes"
+
+    elif rd_nr < 0.08 or loc == "high_ground1":
         actions = high_ground1
-    elif rd_nr < 0.11:
+        where_init = "high_ground1"
+
+    elif rd_nr < 0.11 or loc == "high_ground2":
         actions = high_ground2
-    elif rd_nr < 0.16:
+        where_init = "high_ground2"
+
+    elif rd_nr < 0.16 or loc == "big_mario1":
         actions = big_mario1
-    elif rd_nr < 0.21:
+        where_init = "big_mario1"
+
+    elif rd_nr < 0.21 or loc == "after_pipe":
         actions = after_pipe
-    elif rd_nr < 0.225:
+        where_init = "after_pipe"
+
+    elif rd_nr < 0.225 or loc == "star_small":
         actions = star_small
-    elif rd_nr < 0.245:
+        where_init = "star_small"
+
+    elif rd_nr < 0.245 or loc == "star_big":
         actions = star_big
-    elif rd_nr < 0.275:
+        where_init = "star_big"
+
+    elif rd_nr < 0.275 or loc == "big_mario2":
         actions = big_mario2
-    elif rd_nr < 0.295:
+        where_init = "big_mario2"
+
+    elif rd_nr < 0.295 or loc == "turtle1":
         actions = turtle1
-    elif rd_nr < 0.305:
+        where_init = "turtle1"
+
+    elif rd_nr < 0.305 or loc == "turtle2":
         actions = turtle2
+        where_init = "turtle2"
 
     if rd_nr >= 0.305:
         special = False
+        where_init = "Normal"
     else:
         special = True
 
@@ -107,10 +131,11 @@ def init_env(env):
 
         state, reward, done, info = env.step(action)
         # env.render()
+        # time.sleep(1/100)
         if done:
             break
 
-    return env, state, special
+    return env, state, special, where_init
 
 def run_eps_zero(env, agent, runs=10):
     agent.epsilon = 0.05
