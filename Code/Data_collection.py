@@ -1,6 +1,15 @@
-from collections import deque
+""""
+In this file we collect data for training the surrogate model with probabilties of taking a snapshot.
+If we take a snapshot the frame is saved, together with the targeted Q-values.
 
-import gym_super_mario_bros
+Probabilities are now a minues sign, meaning a snapshot will never be taken.
+This to prevent acidently adding data when running the script.
+"""
+
+from Agent import Agent
+from HelperFunctions import *
+import warnings
+
 NO_RUN_MOVEMENT = [
     ["NOOP"],
     ["right"],
@@ -10,27 +19,9 @@ NO_RUN_MOVEMENT = [
     ["A"],
     ['down']
 ]
-from nes_py.wrappers import JoypadSpace
-from  wrappers import apply_wrappers
-from Agent import Agent
-import random
-import time
-import numpy as np
-import os
 
-from HelperFunctions import *
-
-import warnings
 warnings.filterwarnings("ignore", category=UserWarning)
 warnings.filterwarnings("ignore", category=DeprecationWarning)
-
-""""
-In this file we collect data for training the surrogate model with probabilties of taking a snapshot.
-If we take a snapshot the frame is saved, together with the targeted Q-values.
-
-Probabilities are now a minues sign, meaning a snapshot will never be taken. 
-This to prevent acidently adding data when running the script.
-"""
 
 env = gym_super_mario_bros.make('SuperMarioBros-1-1-v0')
 env = JoypadSpace(env, NO_RUN_MOVEMENT)
@@ -41,7 +32,7 @@ env.unwrapped.viewer._window.set_size(550, 500)
 
 
 agent = Agent(input_dims=(4, 84, 84), num_actions=env.action_space.n)
-agent.load_model('./Networks/bestanden_run_2/model_eps_65000.pt')
+agent.load_model('./Networks/model_eps_65000.pt')
 agent.epsilon = 0.2 # High but still performable, adds diversity
 
 records = []
@@ -49,7 +40,7 @@ rs = []
 steps = []
 
 for eps in range(1600):
-    agent.epsilon = 0.2
+    agent.epsilon = 0.0
     done = False
     # state = env.reset()
     env, state, special, where_init = init_env(env) # Do diverse start probabilities

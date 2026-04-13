@@ -3,10 +3,6 @@ In this file, the simpel image, as described in the thesis, is being build, base
 """
 
 import numpy as np
-import pandas as pd
-import matplotlib.pyplot as plt
-from sklearn.tree import DecisionTreeClassifier
-from sklearn.model_selection import train_test_split
 import cv2
 import os
 import re
@@ -82,9 +78,9 @@ thresholds = {
 
 templates = {}
 
-for template in os.listdir('./recordings/templates/'):
+for template in os.listdir('./Code/templates/'):
     try:
-        arr = np.load(f'./recordings/templates/{template}')
+        arr = np.load(f'./Code/templates/{template}')
         key = template.replace('.npy', '')
         templates[key] = {"img" : arr, "thresh" : thresholds[key]}
     except ValueError:
