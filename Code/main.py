@@ -26,18 +26,22 @@ import warnings
 warnings.filterwarnings("ignore", category=UserWarning)
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
+
 start_time = time.time()
 nr_eps = 500_000
 
+# Set up the environment
 env = gym_super_mario_bros.make('SuperMarioBros-1-1-v0')
 env = JoypadSpace(env, NO_RUN_MOVEMENT)
 env = apply_wrappers(env)
 
+# Define the agent
 agent = Agent(input_dims=(4, 84, 84), num_actions=env.action_space.n)
 
 print(agent.device)
 print(agent.online_network.device)
 
+# set up the rolling reward and 3-step return buffer.
 rewards = deque([0.], maxlen=500)
 nstep_buf = deque([], maxlen=agent.n)
 
@@ -47,21 +51,23 @@ while eps < nr_eps:
     eps += 1
 
     done = False
-    env, state, special = init_env(env)
-    nstep_buf.clear()
+    env, state, special = init_env(env) # Diverse start probabilities as described in the thesis
+    nstep_buf.clear() # Make sure no states from previous episode remain in the buffer for the 3-step return
 
-    eps_reward = 0.0
+    eps_reward = 0.0 # keep track of reward
 
     while not done:
-        action = agent.choose_action(state)
+        action = agent.choose_action(state) # Epsilon-greedy action
 
         next_state, reward, done, info = env.step(action)
         if action in [2, 4, 5]:
+            # Small penalty for jumping for more human like behaviour
             reward -= 0.3
 
-        reward /= 30
+        reward /= 30 # Stability reasons
 
         if not info.get("TimeLimit.truncated", False):
+            # The n-step return loop
             nstep_buf.append((state, action, reward, next_state, done))
             if done:
                 while len(nstep_buf) > 0:
@@ -76,6 +82,7 @@ while eps < nr_eps:
                     nstep_buf.popleft()
 
             elif len(nstep_buf) == agent.n:
+                # For if the agent dies, we still save the last steps
                 R = 0.0
                 for i, (_, _, r, _, _) in enumerate(nstep_buf):
                     R += (agent.gamma ** i) * r
@@ -88,13 +95,13 @@ while eps < nr_eps:
         state = next_state
 
         eps_reward += reward
-        # env.render()
-        # time.sleep(1/250)
+        env.render()
+        time.sleep(1/250)
         if eps > 100:
             agent.optimize_model()
 
     if not special:
-        rewards.append(eps_reward)
+        rewards.append(eps_reward) # Only save the rewards if we started at the beginning.
 
 
     if eps % 500 == 0:

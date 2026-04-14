@@ -15,6 +15,9 @@ NO_RUN_MOVEMENT = [
     ['down']
 ]
 
+"""
+This gives participants the opportunity to get fermilar with the controls, without messing up their results in the actual experiment.
+"""
 
 controller = PSMarioController()
 

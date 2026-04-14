@@ -27,6 +27,7 @@ NO_RUN_MOVEMENT = [
     ['down']
 ]
 
+# Thse are the actions for diverse starts in certain places. Just replay the list
 pipes = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 5, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 6, 6, 6]
 high_ground1 = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 3, 3, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 4, 4, 4, 4, 4, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 high_ground2 = [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 5, 5, 2, 2, 2, 2, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 5, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 3, 3, 4, 5, 5, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 3, 3, 3, 3]
@@ -38,39 +39,9 @@ star_big = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
 turtle1 = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 5, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 0, 0, 0, 0, 0, 0]
 turtle2 = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 3, 3, 3, 0, 0, 0, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1]
 
-def save_step_data(episode, step, state, color_image, importance, q_values=None, save_dir="recordings"):
-    """
-    Sla relevante informatie per stap op voor latere XAI-analyse.
-    """
-    os.makedirs(save_dir, exist_ok=True)
-    np_dir = os.path.join(save_dir, "states")
-    img_dir = os.path.join(save_dir, "visuals")
-    os.makedirs(np_dir, exist_ok=True)
-    os.makedirs(img_dir, exist_ok=True)
-    # Grayscale frame opslaan
-
-    np.save(os.path.join(np_dir, f"ep{episode:02d}_st{step:05d}.npy"), state)
-
-    # 2. Color image for presentation
-    cv2.imwrite(os.path.join(img_dir, f"ep{episode:02d}_st{step:05d}.png"), cv2.cvtColor(color_image, cv2.COLOR_RGB2BGR))
-
-    # 3. Return dict to later create a dataframe
-    q_values_serializable = None if q_values is None else np.asarray(q_values).tolist()
-    q_value = q_values.max().item()
-    action = q_values.argmax().item()
-
-    return {
-        "episode": episode,
-        "step": step,
-        "state_file": f"states/ep{episode:02d}_st{step:05d}.npy",
-        "image_file": f"visuals/ep{episode:02d}_st{step:05d}.png",
-        "action": action,
-        'q_value': q_value,
-        "importance": importance,
-        "q_values": q_values_serializable
-    }
 
 def init_env(env, loc = None):
+    # The diverse starts, with its proba's
     state = env.reset()
     actions = []
 
@@ -135,9 +106,40 @@ def init_env(env, loc = None):
         if done:
             break
 
-    return env, state, special, where_init
+    return env, state, special
+
+def save_step_data(episode, step, state, color_image, importance, q_values=None, save_dir="recordings"):
+    # Collect data for later analisys
+    os.makedirs(save_dir, exist_ok=True)
+    np_dir = os.path.join(save_dir, "states")
+    img_dir = os.path.join(save_dir, "visuals")
+    os.makedirs(np_dir, exist_ok=True)
+    os.makedirs(img_dir, exist_ok=True)
+    # Grayscale frame opslaan
+
+    np.save(os.path.join(np_dir, f"ep{episode:02d}_st{step:05d}.npy"), state)
+
+    # Color image for presentation
+    cv2.imwrite(os.path.join(img_dir, f"ep{episode:02d}_st{step:05d}.png"), cv2.cvtColor(color_image, cv2.COLOR_RGB2BGR))
+
+    # Return dict to later create a dataframe
+    q_values_serializable = None if q_values is None else np.asarray(q_values).tolist()
+    q_value = q_values.max().item()
+    action = q_values.argmax().item()
+
+    return {
+        "episode": episode,
+        "step": step,
+        "state_file": f"states/ep{episode:02d}_st{step:05d}.npy",
+        "image_file": f"visuals/ep{episode:02d}_st{step:05d}.png",
+        "action": action,
+        'q_value': q_value,
+        "importance": importance,
+        "q_values": q_values_serializable
+    }
 
 def run_eps_zero(env, agent, runs=10):
+    # Run with a low epsilon, to measure performance of the model
     agent.epsilon = 0.05
 
     rewards = []
@@ -161,7 +163,7 @@ def run_eps_zero(env, agent, runs=10):
 
 
 def set_env_to_state(actions):
-    # --- ENV SETUP ---
+    # With a list of actions, we want to be able to repplay thos actions and set the environemtn to exaclty this state.
     env = gym_super_mario_bros.make('SuperMarioBros-1-1-v0')
     env = JoypadSpace(env, NO_RUN_MOVEMENT)
     env = apply_wrappers(env)
@@ -182,6 +184,7 @@ def set_env_to_state(actions):
     return env, state
 
 def record_human(env, actions, out_path, fps=15, n_steps=None):
+    # Make a short video of the human gameplay.
     if n_steps is not None:
         actions = actions[:n_steps]
 
@@ -204,6 +207,7 @@ def record_human(env, actions, out_path, fps=15, n_steps=None):
     env.close()
 
 def record_RL(env, state, agent, out_path, fps=15, n_steps=1e8):
+    # Make a short video of how the AI would play from a given state.
     agent.epsilon = 0.05
     died = False
     frame = env.render(mode="rgb_array")
@@ -233,17 +237,6 @@ def record_RL(env, state, agent, out_path, fps=15, n_steps=1e8):
 
     return died
 
-def blur_patch(state, x, y, patch_size=20, k=5):
-    s = state.copy()
-    for f in range(4):
-        # print(y-patch_size/2, y+patch_size/2, x-patch_size/2, x+patch_size/2)
-        patch = s[f, max(int(y-patch_size/2), 0):min(int(y+patch_size/2), 84),
-        max(int(x-patch_size/2), 0):min(int(x+patch_size/2), 84)]
-        blurred = cv2.GaussianBlur(patch, (k, k), sigmaX=5)
-        s[f, max(int(y-patch_size/2), 0):min(int(y+patch_size/2), 84),
-        max(int(x-patch_size/2), 0):min(int(x+patch_size/2), 84)] = blurred
-    return s
-
 
 def make_x(img):
     x = torch.from_numpy(img).long()
@@ -266,6 +259,7 @@ def get_saliency(q, q_p, a_star):
 
 
 def explain_action(state_gray_orig, surrogate, a_star):
+    # Make the simpel image
     img, _ = make_state(state_gray_orig)
 
     # Make a prediction for the q_values from the surrogate state
@@ -276,7 +270,7 @@ def explain_action(state_gray_orig, surrogate, a_star):
 
     # Init saliency and find coors where non zero blocks are
     saliency = np.zeros((10, 10))
-    coords = np.argwhere(img[:9] != 0)
+    coords = np.argwhere(img[:9] != 0) # Do not remove the ground.
 
     for coor in coords:
         c = tuple(coor)
@@ -306,6 +300,7 @@ def explain_action(state_gray_orig, surrogate, a_star):
 
 def save_saliency_plot(path, saliency, gameframe):
     import matplotlib.pyplot as plt
+    # Resize the saliency (10x10) plot over the original img.
 
     saliency = cv2.resize(saliency, (gameframe.shape[1], gameframe.shape[0]))
 
@@ -321,6 +316,7 @@ def save_saliency_plot(path, saliency, gameframe):
 
 @torch.no_grad()
 def random_shift(x, pad=5):
+    # Random shifts during traing to prevent overfitting.
     if pad == 0:
         return x
     b, c, h, w = x.shape

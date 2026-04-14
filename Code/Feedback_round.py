@@ -1,3 +1,7 @@
+"""
+This is the first actual round a participant plays. Afterwards, feedback is generated. Only feedback group gets to see it.
+"""
+
 from ps_mario_controller import PSMarioController
 import gym_super_mario_bros
 from nes_py.wrappers import JoypadSpace
@@ -41,7 +45,6 @@ def save_csv(rows, path):
 
 run=0
 while run < nr_runs:
-
 
     if not os.path.exists(feedback_folder):
         os.mkdir(feedback_folder)

@@ -20,7 +20,6 @@ import os
 import re
 import pandas as pd
 from copy import deepcopy
-from pathlib import Path
 
 action_dict = {0: 'Do nothing',
  1: 'Go right',
@@ -41,6 +40,7 @@ def idx_to_step(idx, df):
     return df.iloc[idx].step
 
 def replay_user(metadata, agent):
+    # We replay the actions the user just did and let the diverse-start DQN observe
     agent.epsilon = 0.0
     actions = metadata['action']
     env = gym_super_mario_bros.make('SuperMarioBros-1-1-v0')
@@ -52,6 +52,8 @@ def replay_user(metadata, agent):
 
     for action in actions:
         if action > 20:
+            # This is an error and should not happen, but the continue action is 998, however,
+            # the env does not know this action.
             action = 0
 
         q_values = agent.get_q_values(state)
@@ -62,6 +64,7 @@ def replay_user(metadata, agent):
         state, reward, done, info = env.step(action)
 
         if done:
+            # We still need the last Q-values
             q_values = agent.get_q_values(state)
             q_list = q_values[0].detach().cpu().tolist()
             q_list = [round(q, 5) for q in q_list]
@@ -72,8 +75,10 @@ def replay_user(metadata, agent):
     metadata['value'] = metadata['q_list'].apply(max)
     metadata['rolling_value'] = metadata['value'].rolling(window=11, center=True, min_periods=1).median()
 
+    # Compute state importance as done in Torrey et al.
     metadata['SI'] = metadata['q_list'].apply(lambda q: max(q) - min(q))
 
+    # Compute Mistake Impotance. (best action - human action)
     metadata['MI'] = metadata.apply(
         lambda r: max(r.q_list) - r.q_list[r.action],
         axis=1
@@ -81,13 +86,17 @@ def replay_user(metadata, agent):
 
     metadata['best_action'] = metadata['q_list'].apply(lambda q: int(np.argmax(q)))
 
+    # A sensitivity score. (best action - second best action)
     metadata['AG'] = metadata['q_list'].apply(action_gap)
 
+    # How far up was the human action
     metadata['rank'] = metadata.apply(
         lambda r: sorted(r.q_list, reverse=True).index(r.q_list[r.action]),
         axis=1
     )
 
+    # The human may take rest, it should not cost discounted points.
+    # So if you dont move, you dont lose anything compared to the DQN
     data_clean = deepcopy(metadata[(metadata['action'] != 0) | (metadata['rank'] == 0)])
     data_clean.reset_index(inplace=True, drop=True)
 
@@ -109,8 +118,9 @@ def replay_user(metadata, agent):
 
 
 def write_explain_files(participant):
+    # moment of feedback selection algorithm from the thesis is programed here.
     agent = Agent(input_dims=(4, 84, 84), num_actions=7)
-    agent.load_model('./Networks/bestanden_run_2/model_eps_65000.pt')
+    agent.load_model('./Networks/model_eps_65000.pt')
     agent.epsilon = 0.0
 
     surrogate = Surrogate()
@@ -127,12 +137,15 @@ def write_explain_files(participant):
         metadata.to_csv(feedback_folder + f"/first_round/run_{run}_enhanced.csv", index=False)
         data_clean.to_csv(feedback_folder + f"/first_round/run_{run}_clean.csv", index=False)
 
+        # RG: Return Gap
         RG_max = data_clean['return gap'].argmax()
         proposed_action_step = idx_to_step(RG_max, data_clean)
         actions = metadata['action']
 
         died = True
         while died:
+            # Check if this is a savable state, if not, go back k steps.
+            # Save the video of the agent that remains among the living in its attempt.
             actions_before = actions[:proposed_action_step]
             actions_after = actions[proposed_action_step:]
 
@@ -149,10 +162,12 @@ def write_explain_files(participant):
                 proposed_action_step -= 5
                 continue
 
+            # We found a moment for feedback. Reset the game to that state
             env, state = set_env_to_state(actions_before)
             state_color = env.render(mode='rgb_array')
             state_gray_orig = np.dot(state_color[..., :3], [0.299, 0.587, 0.114]).astype(np.uint8)
-            a_star = actions[proposed_action_step]
+
+            # Explain the agents best action in this state using SARFA algo on the surrogate model as explained in the thesis
             a_star = agent.get_q_values(state).squeeze().argmax().cpu().item()
             saliency = explain_action(state_gray_orig, surrogate, a_star)
             save_saliency_plot(feedback_folder + f'/first_round/human_replay_{run}.png', saliency, state_gray_orig)
@@ -161,6 +176,8 @@ def write_explain_files(participant):
             row = data_clean[data_clean['step'] >= proposed_action_step].iloc[0]
             severity_score = (row['value'] - row['discounted_return']) / row['value'] * 100
 
+            # If the human action in the proposed state is different than the DQN action, correct that in some text.
+            # Otherwise just point toward the video
             if row['action'] != row['best_action']:
                 feedback = f"""
                                 <div style="font-size: 20px;">
@@ -198,6 +215,7 @@ def write_explain_files(participant):
             with open(f"{feedback_folder}/first_round/feedback_{run}.txt", "w", encoding="utf-8") as f:
                 f.write(feedback)
 
+            # Save the video of human gameplay
             record_human(env, actions_after, out_path=feedback_folder + f"/first_round/human_replay_{run}.mp4", n_steps=100)
 
 def make_html(folder):

@@ -1,3 +1,7 @@
+"""
+This class is where the inputs from the PS4 controller are being handled into actions the env understands
+"""
+
 import pygame
 
 class PSMarioController:

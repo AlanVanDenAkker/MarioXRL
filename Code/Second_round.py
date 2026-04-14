@@ -1,3 +1,7 @@
+"""
+This round does not generate feedback, but does save the results for improvement analysis.
+"""
+
 from ps_mario_controller import PSMarioController
 import gym_super_mario_bros
 from nes_py.wrappers import JoypadSpace

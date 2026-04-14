@@ -1,15 +1,23 @@
-
+"""
+Every particiapnt can seleced a user-name that was not selected yet.
+"""
+import random
 
 # Indicate the nickname by which the participant likes to correspond to the researcher.
-nick_name = 'Alan5'
+nick_name = 'User'
 
 # Indicate how many round this user will play.
-nr_runs = 2
+nr_runs = 4
 
 # Indicate whether someone is part of the control group
-control = False
+if random.random() < 0.6:
+    print('Participant is in Feedback group.')
+    control = False
+else:
+    print('Participant is in Control group.')
+    control = True
 
-NickName_txt_path = './replays/NickName.txt'
+NickName_txt_path = './replays/NickName_emtpy_for_git.txt'
 
 def register_nickname():
     # Check length
