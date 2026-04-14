@@ -8,7 +8,7 @@ Using the trained network (included in this repository), it is possible to play 
 
 The full thesis is also included in this repository and provides a detailed explanation of the methods and algorithms used.
 
-<img src="feedback_report.gif" width="500">
+<img src="feedback_video.gif" width="500">
 
 ## Installation
 
