@@ -43,7 +43,7 @@ for eps in range(1600):
     agent.epsilon = 0.0
     done = False
     # state = env.reset()
-    env, state, special, where_init = init_env(env) # Do diverse start probabilities
+    env, state, special = init_env(env) # Do diverse start probabilities
     eps_reward = 0.0
 
     step = 0

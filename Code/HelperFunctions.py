@@ -106,7 +106,7 @@ def init_env(env, loc = None):
         if done:
             break
 
-    return env, state, special, where_init
+    return env, state, special
 
 def save_step_data(episode, step, state, color_image, importance, q_values=None, save_dir="recordings"):
     # Collect data for later analisys

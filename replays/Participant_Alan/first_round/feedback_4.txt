@@ -1,0 +1,7 @@
+
+                                    <div style="font-size: 20px;">
+                                    In this situation, you performed the following action: 'Go left' <br>
+                                    The AI agent thinks you could have done 63.8% better than you did here.<br>
+                                    In a similar situation, consider performing the action 'Go right' instead, and see the video for what happens then. <br>
+                                    </div>
+                                

@@ -95,8 +95,8 @@ while eps < nr_eps:
         state = next_state
 
         eps_reward += reward
-        # env.render()
-        # time.sleep(1/250)
+        env.render()
+        time.sleep(1/250)
         if eps > 100:
             agent.optimize_model()
 

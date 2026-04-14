@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <title>RL Feedback Report for Alan</title>
+        <style>
+            :root {
+                --bg: #f6f7f9;
+                --card: #ffffff;
+                --text: #1f2933;
+                --muted: #6b7280;
+                --accent: #2563eb;
+                --border: #e5e7eb;
+            }
+
+            body {
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+                margin: 0;
+                padding: 40px;
+                background: var(--bg);
+                color: var(--text);
+            }
+
+            h1 {
+                font-size: 36px;
+                margin-bottom: 30px;
+            }
+
+            h2 {
+                font-size: 24px;
+                margin: 0 0 20px 0;
+            }
+
+            h3 {
+                font-size: 18px;
+                margin: 0 0 12px 0;
+                color: var(--muted);
+            }
+
+            .episode {
+                background: var(--card);
+                border-radius: 12px;
+                padding: 24px 28px;
+                margin-bottom: 40px;
+                box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+                border: 1px solid var(--border);
+            }
+
+            .section {
+                margin-top: 24px;
+            }
+
+            .row {
+                display: flex;
+                gap: 32px;
+                flex-wrap: wrap;
+            }
+
+            video, img {
+                width: 480px;
+                max-width: 100%;
+                border-radius: 10px;
+                border: 1px solid var(--border);
+                background: #000;
+            }
+
+            .label {
+                font-weight: 600;
+                margin-bottom: 6px;
+            }
+
+            .feedback-box {
+                background: #f8fafc;
+                border-left: 4px solid var(--accent);
+                padding: 16px 18px;
+                border-radius: 8px;
+                margin-top: 12px;
+                font-size: 16px;
+            }
+    </style>
+
+    </head>
+    <body>
+    <h1>RL Feedback Report for Alan</h1>
+    
+            <div class="episode">
+
+            <h2>Episode 1</h2>
+
+            <div class="section">
+                <h3>Saliency map</h3>
+                <div class="row">
+                    <img src="first_round/human_replay_1.png">
+                </div>
+            </div>
+
+            <div class="section feedback-box">
+                
+                                <div style="font-size: 20px;">
+                                In this situation, you performed the following action: 'Go right and jump' <br>
+                                The AI agent thinks you could have done 95.8% better than you did here.<br>
+                                In a similar situation, consider performing the action 'Go right' instead, and see the video for what happens then. <br>
+                                </div>
+                            
+            </div>
+
+            <div class="section">
+                <h3>Replays</h3>
+                <div class="row replay-pair">
+                    <div>
+                        <div class="label">Human</div>
+                        <video src="first_round/human_replay_1.mp4" muted controls></video>
+                    </div>
+
+                    <div>
+                        <div class="label">RL Agent</div>
+                        <video src="first_round/RL_replay_1.mp4" muted controls></video>
+                    </div>
+                </div>
+            </div>
+
+            </div>
+    
+            <div class="episode">
+
+            <h2>Episode 2</h2>
+
+            <div class="section">
+                <h3>Saliency map</h3>
+                <div class="row">
+                    <img src="first_round/human_replay_2.png">
+                </div>
+            </div>
+
+            <div class="section feedback-box">
+                
+                                <div style="font-size: 20px;">
+                                In this situation, you performed the following action: 'Go right and jump' <br>
+                                The AI agent thinks you could have done 86.5% better than you did here.<br>
+                                In a similar situation, consider performing the action 'Go right' instead, and see the video for what happens then. <br>
+                                </div>
+                            
+            </div>
+
+            <div class="section">
+                <h3>Replays</h3>
+                <div class="row replay-pair">
+                    <div>
+                        <div class="label">Human</div>
+                        <video src="first_round/human_replay_2.mp4" muted controls></video>
+                    </div>
+
+                    <div>
+                        <div class="label">RL Agent</div>
+                        <video src="first_round/RL_replay_2.mp4" muted controls></video>
+                    </div>
+                </div>
+            </div>
+
+            </div>
+    
+            <div class="episode">
+
+            <h2>Episode 3</h2>
+
+            <div class="section">
+                <h3>Saliency map</h3>
+                <div class="row">
+                    <img src="first_round/human_replay_3.png">
+                </div>
+            </div>
+
+            <div class="section feedback-box">
+                
+                                <div style="font-size: 20px;">
+                                In this situation, you performed the following action: 'Go right' <br>
+                                The AI agent thinks you could have done 89.2% better than you did here.<br>
+                                In a similar situation, consider performing the action 'Go down' instead, and see the video for what happens then. <br>
+                                </div>
+                            
+            </div>
+
+            <div class="section">
+                <h3>Replays</h3>
+                <div class="row replay-pair">
+                    <div>
+                        <div class="label">Human</div>
+                        <video src="first_round/human_replay_3.mp4" muted controls></video>
+                    </div>
+
+                    <div>
+                        <div class="label">RL Agent</div>
+                        <video src="first_round/RL_replay_3.mp4" muted controls></video>
+                    </div>
+                </div>
+            </div>
+
+            </div>
+    
+            <div class="episode">
+
+            <h2>Episode 4</h2>
+
+            <div class="section">
+                <h3>Saliency map</h3>
+                <div class="row">
+                    <img src="first_round/human_replay_4.png">
+                </div>
+            </div>
+
+            <div class="section feedback-box">
+                
+                                    <div style="font-size: 20px;">
+                                    In this situation, you performed the following action: 'Go left' <br>
+                                    The AI agent thinks you could have done 63.8% better than you did here.<br>
+                                    In a similar situation, consider performing the action 'Go right' instead, and see the video for what happens then. <br>
+                                    </div>
+                                
+            </div>
+
+            <div class="section">
+                <h3>Replays</h3>
+                <div class="row replay-pair">
+                    <div>
+                        <div class="label">Human</div>
+                        <video src="first_round/human_replay_4.mp4" muted controls></video>
+                    </div>
+
+                    <div>
+                        <div class="label">RL Agent</div>
+                        <video src="first_round/RL_replay_4.mp4" muted controls></video>
+                    </div>
+                </div>
+            </div>
+
+            </div>
+    
+    <script>
+    function setupPair(human, rl) {
+        let humanDone = false;
+        let rlDone = false;
+
+        function tryRestart() {
+            if (humanDone && rlDone) {
+                humanDone = false;
+                rlDone = false;
+                human.currentTime = 0;
+                rl.currentTime = 0;
+                human.play();
+                rl.play();
+            }
+        }
+
+        human.addEventListener("ended", () => {
+            humanDone = true;
+            tryRestart();
+        });
+
+        rl.addEventListener("ended", () => {
+            rlDone = true;
+            tryRestart();
+        });
+    }
+
+    window.addEventListener("load", () => {
+        const pairs = document.querySelectorAll(".replay-pair");
+
+        pairs.forEach(pair => {
+            const videos = pair.querySelectorAll("video");
+            const human = videos[0];
+            const rl = videos[1];
+
+            setupPair(human, rl);
+
+            Promise.all([human.play(), rl.play()]).catch(() => {
+                console.log("Autoplay blocked by browser policy");
+            });
+        });
+    });
+    </script>
+
+    </body>
+    </html>
+    
